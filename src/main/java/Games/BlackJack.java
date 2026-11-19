@@ -39,12 +39,12 @@ public class BlackJack implements Game {
             int score = calculateScore(state.playerCards);
 
             if (score > 21) {
-                return "Ты взял: " + card + "\nТвои карты: " + state.playerCards + " (Очки: " + score + ")\n💀 Перебор! Ты проиграл.";
+                return "Ты взял: " + card + "\nТвои карты: " + state.playerCards + " (Очки: " + score + ")\nПеребор! Ты проиграл.";
             }
             return "Ты взял: " + card + "\nТвои карты: " + state.playerCards + " (Очки: " + score + ")\nЕщё 'взять' или 'хватит'?";
 
         } else if (playerMove.equals("хватит")) {
-            while (calculateScore(state.dealerCards) < 17) {
+            while (calculateScore(state.dealerCards) <= 17) {
                 state.dealerCards.add(state.deck.draw());
             }
 

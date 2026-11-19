@@ -52,7 +52,7 @@ class BlackJackTest {
         cards.add(card("K", 10));
         assertEquals(21, game.calculateScore(cards), "A + K = 21");
 
-        // Тестируем два туза (11 + 11 = 22 -> 1 + 11 = 12)
+        // Тестируем два туза
         cards.clear();
         cards.add(card("A", 11));
         cards.add(card("A", 11));
@@ -83,8 +83,7 @@ class BlackJackTest {
     void testMoveInvalidInput() {
         game.start(session);
 
-        // Игрок пишет что-то непонятное
-        String response = game.move(session, "абракадабра");
+        String response = game.move(session, "йудлтлкжбккцй");
 
         assertEquals("Напиши 'взять' или 'хватит'.", response);
     }
