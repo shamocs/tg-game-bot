@@ -18,7 +18,7 @@ public class Database {
         this.password = password;
     }
 
-    public static Database fromEnv() {
+    public static Database getData() {
         String url = System.getenv().getOrDefault("DB_URL", "jdbc:postgresql://localhost:5432/Database");
         String user = System.getenv().getOrDefault("DB_USER", "postgres");
         String password = System.getenv().getOrDefault("DB_PASSWORD", "postgres");
@@ -29,7 +29,7 @@ public class Database {
         return DriverManager.getConnection(url, user, password);
     }
 
-    public void initSchema() {
+    public void initTable() {
         String sql = """
                 CREATE TABLE IF NOT EXISTS player_game_stats (
                     chat_id BIGINT NOT NULL,
@@ -44,18 +44,26 @@ public class Database {
                 """;
 
         try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.execute(sql);
+             Statement st = conn.createStatement()) {
+            st.execute(sql);
         } catch (SQLException e) {
-            throw new RuntimeException("Не удалось инициализировать схему БД", e);
+            throw new RuntimeException("Не удалось инициализировать таблицу БД", e);
         }
     }
 
-    public void recordResult(long chatId, String gameId, GameOutcome outcome) {
+    public void recordResult(long chatId, String gameId, GameResult outcome) {
         String safeGameId = (gameId == null || gameId.isBlank()) ? "unknown" : gameId;
-        int winInc = outcome == GameOutcome.WIN ? 1 : 0;
-        int lossInc = outcome == GameOutcome.LOSS ? 1 : 0;
-        int drawInc = outcome == GameOutcome.DRAW ? 1 : 0;
+        int win = 0;
+        int loss = 0;
+        int draw = 0;
+
+        if (outcome != null) {
+            switch (outcome) {
+                case WIN -> win = 1;
+                case LOSS -> loss = 1;
+                case DRAW -> draw = 1;
+            }
+        }
 
         String sql = """
                 INSERT INTO player_game_stats (chat_id, game_id, games_played, wins, losses, draws, updated_at)
@@ -69,14 +77,14 @@ public class Database {
                 """;
 
         try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+             PreparedStatement st = conn.prepareStatement(sql)) {
 
-            stmt.setLong(1, chatId);
-            stmt.setString(2, safeGameId);
-            stmt.setInt(3, winInc);
-            stmt.setInt(4, lossInc);
-            stmt.setInt(5, drawInc);
-            stmt.executeUpdate();
+            st.setLong(1, chatId);
+            st.setString(2, safeGameId);
+            st.setInt(3, win);
+            st.setInt(4, loss);
+            st.setInt(5, draw);
+            st.executeUpdate();
         } catch (SQLException e) {
             System.err.println("Ошибка записи результата в БД: " + e.getMessage());
         }
@@ -91,10 +99,10 @@ public class Database {
                 """;
 
         try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+             PreparedStatement st = conn.prepareStatement(sql)) {
 
-            stmt.setLong(1, chatId);
-            try (ResultSet rs = stmt.executeQuery()) {
+            st.setLong(1, chatId);
+            try (ResultSet rs = st.executeQuery()) {
                 StringBuilder sb = new StringBuilder("Твоя статистика:\n\n");
                 int totalGames = 0;
                 int totalWins = 0;
@@ -113,30 +121,30 @@ public class Database {
                     totalLosses += losses;
                     totalDraws += draws;
 
-                    sb.append("• ").append(gameId).append(": ")
-                            .append(played).append(" игр (W: ").append(wins)
-                            .append(" / L: ").append(losses)
-                            .append(" / D: ").append(draws).append(")\n");
+                    sb.append("* " + gameId + ": "
+                            + played + " игр (W: " + wins
+                            + " / L: " + losses
+                            + " / D: " + draws + ")\n");
                 }
 
                 if (totalGames == 0) {
                     return "Статистики пока нет. Сыграй первую партию через /play!";
                 }
 
-                sb.append("\nВсего: ").append(totalGames)
-                        .append(" игр | Побед: ").append(totalWins)
-                        .append(" | Поражений: ").append(totalLosses)
-                        .append(" | Ничьих: ").append(totalDraws);
+                sb.append("Всего: \n" + totalGames
+                        + " игр | Побед: " + totalWins
+                        + " | Поражений: " + totalLosses
+                        + " | Ничьих: " + totalDraws);
 
                 return sb.toString();
             }
         } catch (SQLException e) {
-            System.err.println("Ошибка чтения статистики из БД: " + e.getMessage());
+            System.out.println("Ошибка чтения статистики из БД: " + e.getMessage());
             return "Не удалось загрузить статистику.";
         }
     }
 
-    public enum GameOutcome {
+    public enum GameResult {
         WIN, LOSS, DRAW
     }
 }

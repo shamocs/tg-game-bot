@@ -19,13 +19,13 @@ public class CommandHandler {
     private final CommandRegistry registry;
 
     public CommandHandler(GameBot bot) {
-        this(bot, Database.fromEnv());
+        this(bot, Database.getData());
     }
 
     public CommandHandler(GameBot bot, Database database) {
         this.bot = bot;
         this.database = database;
-        this.database.initSchema();
+        this.database.initTable();
         this.registry = new CommandRegistry(sessions, gameService, database);
     }
 
@@ -143,18 +143,13 @@ public class CommandHandler {
         String reply = gameService.handleMove(gameId, session, text);
         String lowerReply = reply.toLowerCase(Locale.ROOT);
 
-        boolean isLoss = lowerReply.contains("проиграл")
-                || lowerReply.contains("перебор")
-                || lowerReply.contains("дилер выиграл");
+        boolean isLoss = lowerReply.contains("проиграл") || lowerReply.contains("перебор") || lowerReply.contains("дилер выиграл");
         boolean isWin = !isLoss && lowerReply.contains("выиграл");
         boolean isDraw = lowerReply.contains("ничья");
 
         if (isWin || isLoss || isDraw) {
-            Database.GameOutcome outcome = isWin
-                    ? Database.GameOutcome.WIN
-                    : (isDraw ? Database.GameOutcome.DRAW : Database.GameOutcome.LOSS);
-            database.recordResult(chatId, gameId, outcome);
-
+            Database.GameResult res = isWin ? Database.GameResult.WIN : (isDraw ? Database.GameResult.DRAW : Database.GameResult.LOSS);
+            database.recordResult(chatId, gameId, res);
             sessions.transition(chatId, BotState.GAME_OVER);
             reply += "\n\n---\nНапиши 'ещё', чтобы сыграть ещё раз.\n/play — выбрать другую игру.\n/cancel — выйти в меню.";
         }
