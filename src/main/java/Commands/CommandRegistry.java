@@ -1,18 +1,21 @@
 package Commands;
 
-import BotServices.SessionManager;
+import Bot.Database;
 import BotServices.GameService;
+import BotServices.SessionManager;
+
 import java.util.Collection;
 import java.util.HashMap;
 
 public class CommandRegistry {
-    private HashMap<String, Command> commands = new HashMap<>();
+    private final HashMap<String, Command> commands = new HashMap<>();
 
-    public CommandRegistry(SessionManager sessions, GameService gameService) {
+    public CommandRegistry(SessionManager sessions, GameService gameService, Database database) {
         registerCommand(new HelpCommand(this));
         registerCommand(new AuthorsCommand());
         registerCommand(new AboutCommand());
-        registerCommand((new PlayCommand(sessions,gameService)));
+        registerCommand(new PlayCommand(sessions, gameService));
+        registerCommand(new StatsCommand(database));
     }
 
     public void registerCommand(Command command) {

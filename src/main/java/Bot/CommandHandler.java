@@ -1,4 +1,3 @@
-
 package Bot;
 
 import org.telegram.telegrambots.meta.api.objects.Update;
@@ -12,16 +11,22 @@ import Commands.LoseCommand;
 
 import java.util.Locale;
 
-import java.util.Locale;
-
 public class CommandHandler {
     private final GameBot bot;
     private final SessionManager sessions = new SessionManager();
     private final GameService gameService = new GameService();
-    private final CommandRegistry registry = new CommandRegistry(sessions, gameService);
+    private final Database database;
+    private final CommandRegistry registry;
 
     public CommandHandler(GameBot bot) {
+        this(bot, Database.fromEnv());
+    }
+
+    public CommandHandler(GameBot bot, Database database) {
         this.bot = bot;
+        this.database = database;
+        this.database.initSchema();
+        this.registry = new CommandRegistry(sessions, gameService, database);
     }
 
     public void handle(Update update) {
@@ -76,26 +81,25 @@ public class CommandHandler {
                     handleGameOver(chatId, text);
                 }
                 break;
-
         }
     }
-
-
 
     private void handleCancel(long chatId) {
         sessions.remove(chatId);
         Command help = registry.getCommand("/help");
         bot.sendText(chatId, "Вышел из игры.");
-        bot.sendText(chatId,help.execute(chatId,""));
+        bot.sendText(chatId, help.execute(chatId, ""));
     }
 
     private void handleChoosing(long chatId, String text) {
         String gameId;
         switch (text) {
-            case "1": gameId = "blackjack";
-            break;
-            case "2": gameId = "ride the bus";
-            break;
+            case "1":
+                gameId = "blackjack";
+                break;
+            case "2":
+                gameId = "ride the bus";
+                break;
             default:
                 bot.sendText(chatId, "Выберите номер игры!");
                 return;
@@ -132,16 +136,25 @@ public class CommandHandler {
 
     private void handleMove(long chatId, String text) {
         GameSession session = sessions.get(chatId);
-        String gameId = session != null ? session.getCurrentGame() : "blackjack";
-
-        if (gameId == null) {
-            bot.sendText(chatId, "Игра не начата. Введи /cancel и /play.");
-            return;
-        }
+        String gameId = session != null && session.getCurrentGame() != null
+                ? session.getCurrentGame()
+                : "blackjack";
 
         String reply = gameService.handleMove(gameId, session, text);
+        String lowerReply = reply.toLowerCase(Locale.ROOT);
 
-        if (reply.contains("выиграл") || reply.contains("проиграл") || reply.contains("Ничья") || reply.contains("Перебор")) {
+        boolean isLoss = lowerReply.contains("проиграл")
+                || lowerReply.contains("перебор")
+                || lowerReply.contains("дилер выиграл");
+        boolean isWin = !isLoss && lowerReply.contains("выиграл");
+        boolean isDraw = lowerReply.contains("ничья");
+
+        if (isWin || isLoss || isDraw) {
+            Database.GameOutcome outcome = isWin
+                    ? Database.GameOutcome.WIN
+                    : (isDraw ? Database.GameOutcome.DRAW : Database.GameOutcome.LOSS);
+            database.recordResult(chatId, gameId, outcome);
+
             sessions.transition(chatId, BotState.GAME_OVER);
             reply += "\n\n---\nНапиши 'ещё', чтобы сыграть ещё раз.\n/play — выбрать другую игру.\n/cancel — выйти в меню.";
         }
