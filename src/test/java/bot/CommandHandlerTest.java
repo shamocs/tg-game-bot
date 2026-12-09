@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import static org.mockito.ArgumentMatchers.nullable;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -61,6 +63,7 @@ class CommandHandlerTest {
     private List<String> sentTo(long chatId) {
         ArgumentCaptor<String> texts = ArgumentCaptor.forClass(String.class);
         verify(bot, atLeast(0)).sendText(eq(chatId), texts.capture());
+        verify(bot, atLeast(0)).sendText(eq(chatId), texts.capture(), nullable(InlineKeyboardMarkup.class));
         return texts.getAllValues();
     }
 
