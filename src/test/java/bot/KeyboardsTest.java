@@ -1,0 +1,92 @@
+package bot;
+
+import org.junit.jupiter.api.Test;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class KeyboardsTest {
+
+    private List<InlineKeyboardButton> allButtons(InlineKeyboardMarkup markup) {
+        List<InlineKeyboardButton> result = new ArrayList<>();
+        if (markup == null || markup.getKeyboard() == null) {
+            return result;
+        }
+        for (List<InlineKeyboardButton> row : markup.getKeyboard()) {
+            for (InlineKeyboardButton btn : row) {
+                result.add(btn);
+            }
+        }
+        return result;
+    }
+
+    private boolean hasButton(InlineKeyboardMarkup markup, String text, String callbackData) {
+        for (InlineKeyboardButton btn : allButtons(markup)) {
+            if (text.equals(btn.getText()) && callbackData.equals(btn.getCallbackData())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void blackjackMoveHasTakeAndStopButtons() {
+        InlineKeyboardMarkup markup = Keyboards.blackjackMove();
+
+        assertNotNull(markup);
+        assertTrue(hasButton(markup, "Взять", "move:взять"));
+        assertTrue(hasButton(markup, "Хватит", "move:хватит"));
+    }
+
+    @Test
+    void gameChoiceHasGamesButtons() {
+        InlineKeyboardMarkup markup = Keyboards.gameChoice();
+
+        assertNotNull(markup);
+        assertTrue(hasButton(markup, "Blackjack", "game:blackjack"));
+        assertTrue(hasButton(markup, "Ride the Bus", "game:ride the bus"));
+    }
+
+    @Test
+    void gameOverHasReplayAndExitButtons() {
+        InlineKeyboardMarkup markup = Keyboards.gameOver();
+
+        assertNotNull(markup);
+        assertTrue(hasButton(markup, "Сыграть ещё", "gameover:again"));
+        assertTrue(hasButton(markup, "Другая игра", "gameover:play"));
+        assertTrue(hasButton(markup, "Выйти", "gameover:cancel"));
+    }
+
+    @Test
+    void rideTheBusByReplyReturnsExpectedKeyboards() {
+        assertNull(Keyboards.rideTheBusByReply(null));
+        assertNull(Keyboards.rideTheBusByReply("Просто какой-то текст"));
+
+        InlineKeyboardMarkup colorMarkup = Keyboards.rideTheBusByReply("Выбери: красная или чёрная?");
+        assertNotNull(colorMarkup);
+        assertTrue(hasButton(colorMarkup, "Red", "move:red"));
+        assertTrue(hasButton(colorMarkup, "Black", "move:black"));
+
+        InlineKeyboardMarkup higherLowerMarkup = Keyboards.rideTheBusByReply("Следующая карта: выше или ниже");
+        assertNotNull(higherLowerMarkup);
+        assertTrue(hasButton(higherLowerMarkup, "Higher", "move:higher"));
+        assertTrue(hasButton(higherLowerMarkup, "Lower", "move:lower"));
+
+        InlineKeyboardMarkup insideOutsideMarkup = Keyboards.rideTheBusByReply("Держи: внутри или снаружи");
+        assertNotNull(insideOutsideMarkup);
+        assertTrue(hasButton(insideOutsideMarkup, "Inside", "move:inside"));
+        assertTrue(hasButton(insideOutsideMarkup, "Outside", "move:outside"));
+
+        InlineKeyboardMarkup suitMarkup = Keyboards.rideTheBusByReply("Угадай масть карты");
+        assertNotNull(suitMarkup);
+        assertEquals(4, allButtons(suitMarkup).size());
+        assertTrue(hasButton(suitMarkup, "♥️ Hearts", "move:hearts"));
+        assertTrue(hasButton(suitMarkup, "♦️ Diamonds", "move:diamonds"));
+        assertTrue(hasButton(suitMarkup, "♣️ Clubs", "move:clubs"));
+        assertTrue(hasButton(suitMarkup, "♠️ Spades", "move:spades"));
+    }
+}
