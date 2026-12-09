@@ -14,6 +14,11 @@ Telegram-бот с карточными играми: «Блэкджек» и «
 | `/play` | меню выбора игры и старт партии |
 | `/stats` | личная статистика по играм |
 | `/top` | таблица лидеров: топ-10 по победам |
+| `/create [игра]` | создать мультиплеерную комнату и стать хозяином |
+| `/join КОД` | войти в комнату по коду |
+| `/begin` | начать партию в комнате (только хозяин) |
+| `/room` | показать текущую комнату |
+| `/leave` | выйти из комнаты |
 | `/cancel` | выйти из текущей партии |
 | `/lose` | техническая команда завершения партии для проверки |
 
@@ -55,7 +60,7 @@ Telegram-бот с карточными играми: «Блэкджек» и «
 - **Java 17**, сборка — **Maven** (`pom.xml`).
 - **Telegram API**: `telegrambots` 6.9.7.1.
 - **БД**: PostgreSQL, драйвер `postgresql` 42.7.3.
-- **Тесты**: JUnit 5 + Mockito; `mvn test` — 113 тестов, 0 падений.
+- **Тесты**: JUnit 5 + Mockito; `mvn test` — 208 тестов, 0 падений.
 
 ### Пакеты
 
@@ -63,13 +68,39 @@ Telegram-бот с карточными играми: «Блэкджек» и «
 |---|---|
 | `bot` | `Main`, `GameBot`, `CommandHandler`, `Database` |
 | `botservices` | `BotState`, `GameSession`, `SessionManager`, `GameService` |
-| `commands` | интерфейс `Command`, команды `/help`, `/about`, `/authors`, `/play`, `/stats`, `/top` |
+| `commands` | интерфейс `Command`, `RoomAwareCommand`, команды `/help`, `/about`, `/authors`, `/play`, `/stats`, `/top`, `/create`, `/join`, `/begin`, `/room`, `/leave` |
 | `games` | `Game`, `Card`, `Deck`, `BlackJack`, `BlackJackState`, `RideTheBus` |
+| `rooms` | `Room`, `RoomManager`, `RoomPlayer`, `RoomPhase`, `RoomAction`, `RoomCodeGenerator`, `JoinStatus`, `JoinResult` и контракты `RoomGame`, `RoomContext`, `RoomUpdate`, `PlayerView`, `PlayerResult` |
+| `rooms.games` | мультиплеерный Blackjack: `MultiplayerBlackJack`, `MultiplayerBlackJackState`, `PlayerHand`, `HandStatus` |
 
 ### Игры
 
 - **Блэкджек** — команды «взять» и «хватит»; подсчёт очков, туз 11/1; победа, поражение, ничья.
 - **Ride the Bus** — четыре этапа: цвет, выше/ниже, inside/outside, масть; ошибка на любом этапе — поражение.
+
+### Мультиплеер: комнаты по коду
+
+Мультиплеер работает только в личных чатах: каждый игрок пишет боту сам, а «комната» — виртуальная сущность внутри бота.
+
+```text
+/create            → бот выдаёт код, например ABC12
+/join ABC12        → второй игрок входит
+/begin             → хозяин запускает партию (нужно 2–4 игрока)
+/leave             → выход
+```
+
+Правила:
+
+- 2–4 игрока, комнаты хранятся в памяти;
+- код — 5 символов, регистр не важен;
+- один игрок — одна комната;
+- вход возможен только в лобби;
+- хост вышел из лобби — хост переходит следующему;
+- игрок вышел во время партии — засчитывается поражение, игра продолжается;
+- комната живёт 1 час с последней активности;
+- результат каждого игрока пишется в `player_game_stats` один раз за партию.
+
+Поддерживается мультиплеерный Blackjack: у каждого игрока своя рука, дилер общий, ход по очереди.
 
 ### База данных
 
@@ -119,6 +150,9 @@ stateDiagram-v2
     CHOOSING_GAME --> IDLE: /cancel
     WAITING_FOR_MOVE --> IDLE: /cancel
     GAME_OVER --> IDLE: /cancel
+    IDLE --> IN_ROOM: /create или /join
+    IN_ROOM --> IN_ROOM: /begin, ходы
+    IN_ROOM --> IDLE: /leave
 ```
 
 Через 30 минут неактивности сессия удаляется, пользователь возвращается в `IDLE`.

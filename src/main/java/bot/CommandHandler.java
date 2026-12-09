@@ -1,16 +1,25 @@
 package bot;
 
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
+import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.User;
+import botservices.RoomService;
 import botservices.SessionManager;
 import botservices.GameService;
+import botservices.OutgoingMessage;
 import commands.CommandRegistry;
 import botservices.GameSession;
 import botservices.BotState;
 import commands.Command;
 import commands.LoseCommand;
+import commands.RoomAwareCommand;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import rooms.Room;
+import rooms.RoomManager;
+import rooms.RoomPhase;
 
+import java.util.List;
 import java.util.Locale;
 
 public class CommandHandler {
@@ -18,6 +27,8 @@ public class CommandHandler {
     private final SessionManager sessions = new SessionManager();
     private final GameService gameService = new GameService();
     private final Database database;
+    private final RoomManager rooms = new RoomManager();
+    private final RoomService roomService;
     private final CommandRegistry registry;
 
     public CommandHandler(GameBot bot) {
@@ -28,7 +39,8 @@ public class CommandHandler {
         this.bot = bot;
         this.database = database;
         this.database.initTable();
-        this.registry = new CommandRegistry(sessions, gameService, database);
+        this.roomService = new RoomService(rooms, gameService, sessions, database);
+        this.registry = new CommandRegistry(sessions, gameService, database, roomService);
     }
 
     public void handle(Update update) {
@@ -40,10 +52,19 @@ public class CommandHandler {
         if (!update.hasMessage() || !update.getMessage().hasText()) {
             return;
         }
-        String text = update.getMessage().getText().toLowerCase(Locale.ROOT);
-        long chatId = update.getMessage().getChatId();
+
+        Message message = update.getMessage();
+        String text = message.getText().toLowerCase(Locale.ROOT);
+        long chatId = message.getChatId();
+        String displayName = displayNameOf(message.getFrom());
 
         System.out.println("[" + chatId + "] получено: " + text);
+
+        // Комната важнее обычной сессии: игрок может быть в ней и в состоянии IN_ROOM.
+        if (rooms.findByPlayer(chatId) != null) {
+            handleRoom(chatId, text, displayName);
+            return;
+        }
 
         if (sessions.hasActive(chatId)) {
             handleActive(chatId, text);
@@ -55,8 +76,37 @@ public class CommandHandler {
             return;
         }
 
-        parseCommand(chatId, text);
+        parseCommand(chatId, text, displayName);
     }
+
+    // ------------------------------------------------------------------
+    // Комнаты
+    // ------------------------------------------------------------------
+
+    private void handleRoom(long chatId, String text, String displayName) {
+        if (!text.startsWith("/")) {
+            send(roomService.move(chatId, text));
+            return;
+        }
+
+        String[] parts = text.split(" ", 2);
+        String commandName = parts[0];
+        String arg = parts.length > 1 ? parts[1] : "";
+
+        Command cmd = registry.getCommand(commandName);
+        if (cmd instanceof RoomAwareCommand) {
+            send(((RoomAwareCommand) cmd).run(chatId, arg, displayName));
+            return;
+        }
+
+        bot.sendText(chatId,
+                "Сейчас это действие недоступно.\n/room — комната, /leave — выйти.",
+                roomKeyboard());
+    }
+
+    // ------------------------------------------------------------------
+    // Одиночные игры
+    // ------------------------------------------------------------------
 
     private void handleActive(long chatId, String text) {
         GameSession session = sessions.get(chatId);
@@ -87,6 +137,12 @@ public class CommandHandler {
                 } else {
                     handleGameOver(chatId, text);
                 }
+                break;
+
+            case IN_ROOM:
+                // Сюда попадаем, только если комната уже исчезла (истекла).
+                sessions.remove(chatId);
+                bot.sendText(chatId, "Комната не найдена или уже истекла.");
                 break;
         }
     }
@@ -196,6 +252,14 @@ public class CommandHandler {
             return;
         }
 
+        if (data.equals("room:begin") || data.equals("room:leave")) {
+            Command cmd = registry.getCommand(data.equals("room:begin") ? "/begin" : "/leave");
+            if (cmd instanceof RoomAwareCommand) {
+                send(((RoomAwareCommand) cmd).run(chatId, "", displayNameOf(callback.getFrom())));
+            }
+            return;
+        }
+
         if (data.startsWith("game:")) {
             if (!sessions.hasActive(chatId) || sessions.get(chatId).getState() != BotState.CHOOSING_GAME) {
                 return;
@@ -236,7 +300,7 @@ public class CommandHandler {
         }
     }
 
-    private void parseCommand(long chatId, String text) {
+    private void parseCommand(long chatId, String text, String displayName) {
         String[] parts = text.split(" ", 2);
         String commandName = parts[0];
         String arg = parts.length > 1 ? parts[1] : "";
@@ -246,11 +310,48 @@ public class CommandHandler {
             bot.sendText(chatId, "Неизвестная команда. Напиши /help");
             return;
         }
+
+        if (cmd instanceof RoomAwareCommand) {
+            send(((RoomAwareCommand) cmd).run(chatId, arg, displayName));
+            return;
+        }
+
         String response = cmd.execute(chatId, arg);
         if (commandName.equals("/play")) {
             bot.sendText(chatId, response, Keyboards.gameChoice());
         } else {
             bot.sendText(chatId, response);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Вспомогательное
+    // ------------------------------------------------------------------
+
+    private void send(List<OutgoingMessage> messages) {
+        for (OutgoingMessage message : messages) {
+            Room room = rooms.findByPlayer(message.chatId());
+            boolean inLobby = room != null && room.phase() == RoomPhase.LOBBY;
+            if (inLobby) {
+                bot.sendText(message.chatId(), message.text(), roomKeyboard());
+            } else {
+                bot.sendText(message.chatId(), message.text());
+            }
+        }
+    }
+
+    private static InlineKeyboardMarkup roomKeyboard() {
+        return Keyboards.roomLobby();
+    }
+
+    private static String displayNameOf(User user) {
+        if (user == null) {
+            return "Игрок";
+        }
+        String name = user.getFirstName();
+        if (name == null || name.isBlank()) {
+            name = user.getUserName();
+        }
+        return (name == null || name.isBlank()) ? "Игрок" : name.trim();
     }
 }

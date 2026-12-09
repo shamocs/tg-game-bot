@@ -217,19 +217,118 @@ class RoomManagerTest {
         assertSame(freshRoom, manager.findByPlayer(GUEST_ID));
     }
 
-    // Добавляет игрока в комнату и в реестр игроков.
-    // Временный хелпер: будет заменён на RoomManager.join, когда он появится.
+    // ---- вход в комнату ----
+
+    // проверяет, что join добавляет игрока и привязывает его к комнате
+    @Test
+    void joinAddsPlayerAndBindsIt() {
+        Room room = manager.create(HOST_ID, "Егор", GAME_ID);
+
+        JoinResult result = manager.join(room.code(), GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.OK, result.status());
+        assertSame(room, result.room());
+        assertTrue(room.hasPlayer(GUEST_ID));
+        assertEquals(2, room.activeCount());
+        assertSame(room, manager.findByPlayer(GUEST_ID), "игрок привязан к комнате");
+    }
+
+    // проверяет, что код можно вводить в нижнем регистре и с пробелами
+    @Test
+    void joinAcceptsCodeInAnyCase() {
+        Room room = manager.create(HOST_ID, "Егор", GAME_ID);
+
+        JoinResult result = manager.join("  " + room.code().toLowerCase() + " ", GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.OK, result.status());
+    }
+
+    // проверяет, что несуществующий код даёт NOT_FOUND
+    @Test
+    void joinUnknownCodeReturnsNotFound() {
+        JoinResult result = manager.join("ZZZZZ", GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.NOT_FOUND, result.status());
+        assertNull(result.room());
+    }
+
+    // проверяет, что пустой код не роняет join
+    @Test
+    void joinBlankCodeReturnsNotFound() {
+        assertEquals(JoinStatus.NOT_FOUND, manager.join("   ", GUEST_ID, "Данил").status());
+        assertEquals(JoinStatus.NOT_FOUND, manager.join(null, GUEST_ID, "Данил").status());
+    }
+
+    // проверяет, что пятый игрок получает отказ
+    @Test
+    void joinFullRoomReturnsFull() {
+        Room room = manager.create(HOST_ID, "Егор", GAME_ID);
+        manager.join(room.code(), 222L, "Игрок 2");
+        manager.join(room.code(), 333L, "Игрок 3");
+        manager.join(room.code(), 444L, "Игрок 4");
+
+        JoinResult result = manager.join(room.code(), 555L, "Игрок 5");
+
+        assertEquals(JoinStatus.FULL, result.status());
+        assertSame(room, result.room(), "комната возвращается, чтобы показать 4/4");
+        assertFalse(room.hasPlayer(555L), "пятый игрок не добавлен");
+    }
+
+    // проверяет, что повторный вход в ту же комнату игнорируется
+    @Test
+    void joinSameRoomTwiceReturnsAlreadyInRoom() {
+        Room room = manager.create(HOST_ID, "Егор", GAME_ID);
+        manager.join(room.code(), GUEST_ID, "Данил");
+
+        JoinResult result = manager.join(room.code(), GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.ALREADY_IN_ROOM, result.status());
+        assertSame(room, result.room());
+        assertEquals(2, room.playerList().size(), "игрок не задвоился");
+    }
+
+    // проверяет, что нельзя состоять в двух комнатах одновременно
+    @Test
+    void joinWhileInAnotherRoomIsRejected() {
+        Room first = manager.create(HOST_ID, "Егор", GAME_ID);
+        Room second = manager.create(333L, "Олег", GAME_ID);
+        manager.join(first.code(), GUEST_ID, "Данил");
+
+        JoinResult result = manager.join(second.code(), GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.ALREADY_IN_ROOM, result.status());
+        assertSame(first, result.room(), "возвращается текущая комната игрока");
+        assertFalse(second.hasPlayer(GUEST_ID));
+    }
+
+    // проверяет, что в идущую партию новых игроков не пускают
+    @Test
+    void joinAfterGameStartedIsRejected() {
+        Room room = manager.create(HOST_ID, "Егор", GAME_ID);
+        room.setPhase(RoomPhase.PLAYING);
+
+        JoinResult result = manager.join(room.code(), GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.GAME_ALREADY_STARTED, result.status());
+        assertFalse(room.hasPlayer(GUEST_ID));
+    }
+
+    // проверяет, что истёкшая комната не принимает игроков и удаляется
+    @Test
+    void joinExpiredRoomReturnsNotFound() throws Exception {
+        Room room = manager.create(HOST_ID, "Егор", GAME_ID);
+        ageRoom(room, Duration.ofHours(2));
+
+        JoinResult result = manager.join(room.code(), GUEST_ID, "Данил");
+
+        assertEquals(JoinStatus.NOT_FOUND, result.status());
+        assertEquals(0, manager.roomCount(), "истёкшая комната вычищена");
+    }
+
+    // Добавляет игрока в комнату через публичный join.
     private void addPlayer(Room room, long chatId, String name) {
-        room.addPlayer(chatId, name);
-        try {
-            Field codeField = RoomManager.class.getDeclaredField("codeByPlayer");
-            codeField.setAccessible(true);
-            @SuppressWarnings("unchecked")
-            java.util.Map<Long, String> codes = (java.util.Map<Long, String>) codeField.get(manager);
-            codes.put(chatId, room.code());
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
+        JoinResult result = manager.join(room.code(), chatId, name);
+        assertEquals(JoinStatus.OK, result.status(), "подготовка теста: игрок должен войти");
     }
     // проверяет, что нормализация кода не зависит от регистра
     @Test

@@ -41,15 +41,40 @@ public class RoomManager {
      * Код регистронезависимый.
      */
     public JoinResult join(String code, long chatId, String displayName) {
-        // TODO:
-        //   1. нормализовать код: trim().toUpperCase(Locale.ROOT)
-        //   2. cleanupExpired()
-        //   3. комнаты нет -> new JoinResult(NOT_FOUND, null)
-        //   4. игрок уже в этой комнате -> ALREADY_IN_ROOM
-        //   5. игрок уже в другой комнате -> ALREADY_IN_ROOM
-        //   6. room.isFull() -> FULL
-        //   7. room.addPlayer(...); codeByPlayer.put(chatId, code) -> OK
-        return null;
+        String normalized = normalizeCode(code);
+        if (normalized == null || normalized.isEmpty()) {
+            return new JoinResult(JoinStatus.NOT_FOUND, null);
+        }
+
+        // Игрок уже где-то состоит — вторую комнату не даём.
+        Room current = findByPlayer(chatId);
+        if (current != null) {
+            return new JoinResult(JoinStatus.ALREADY_IN_ROOM, current);
+        }
+
+        Room room = roomsByCode.get(normalized);
+        if (room == null) {
+            return new JoinResult(JoinStatus.NOT_FOUND, null);
+        }
+
+        // Комната могла истечь, хотя игрок в ней не состоял.
+        if (isExpired(room)) {
+            dropRoom(normalized);
+            return new JoinResult(JoinStatus.NOT_FOUND, null);
+        }
+
+        // Вход только в лобби: в партию и после неё новых игроков не пускаем.
+        if (room.phase() != RoomPhase.LOBBY) {
+            return new JoinResult(JoinStatus.GAME_ALREADY_STARTED, room);
+        }
+
+        if (room.isFull()) {
+            return new JoinResult(JoinStatus.FULL, room);
+        }
+
+        room.addPlayer(chatId, displayName);
+        codeByPlayer.put(chatId, normalized);
+        return new JoinResult(JoinStatus.OK, room);
     }
 
     /** Поиск комнаты по коду; код нормализуется. Возвращает null, если комнаты нет. */

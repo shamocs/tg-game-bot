@@ -19,6 +19,21 @@ public class Keyboards {
         return markup;
     }
 
+    public static InlineKeyboardMarkup roomLobby() {
+        InlineKeyboardButton begin = new InlineKeyboardButton("Начать игру");
+        begin.setCallbackData("room:begin");
+
+        InlineKeyboardButton leave = new InlineKeyboardButton("Выйти");
+        leave.setCallbackData("room:leave");
+
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        markup.setKeyboard(List.of(
+                List.of(begin),
+                List.of(leave)
+        ));
+        return markup;
+    }
+
     public static InlineKeyboardMarkup gameOver() {
         InlineKeyboardButton again = new InlineKeyboardButton("Сыграть ещё");
         again.setCallbackData("gameover:again");

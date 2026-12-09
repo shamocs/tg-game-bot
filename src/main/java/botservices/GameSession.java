@@ -8,6 +8,8 @@ public class GameSession {
     private  Instant lastActivity;
     private Object gameContext;
     private String currentGame;
+    private String roomCode;
+    private String displayName;
 
     public GameSession(long userId) {
         this.userId = userId;
@@ -20,6 +22,13 @@ public class GameSession {
     public String getCurrentGame()        { return currentGame; }
 
     public void setCurrentGame(String g)  { this.currentGame = g; }
+
+    public String getRoomCode()           { return roomCode; }
+    public void setRoomCode(String code)  { this.roomCode = code; }
+
+    /** Имя игрока из Telegram; нужно для лобби и сообщений комнаты. */
+    public String getDisplayName()        { return displayName; }
+    public void setDisplayName(String n)  { this.displayName = n; }
 
     public Object getGameContext()   { return gameContext; }
     public void setGameContext(Object ctx) { this.gameContext = ctx; }

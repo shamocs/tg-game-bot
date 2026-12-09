@@ -270,7 +270,8 @@ public enum JoinStatus {
     OK,
     NOT_FOUND,
     FULL,
-    ALREADY_IN_ROOM
+    ALREADY_IN_ROOM,
+    GAME_ALREADY_STARTED   // добавлено: вход только в LOBBY
 }
 
 public record JoinResult(JoinStatus status, Room room) {}

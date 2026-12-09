@@ -328,4 +328,134 @@ class CommandHandlerTest {
         assertFalse(anyContains(sentTo(USER_2), "Доступные команды"),
                 "user2 не должен получать ответ user1");
     }
+
+    // 8. МУЛЬТИПЛЕЕР: комнаты
+
+    @Test
+    @DisplayName("Комнаты: /create создаёт комнату и переводит в IN_ROOM")
+    void createRoomCommand() {
+        handler.handle(textUpdate(USER_1, "/create"));
+
+        assertEquals(BotState.IN_ROOM, sessions.get(USER_1).getState());
+        assertNotNull(sessions.get(USER_1).getRoomCode());
+        assertTrue(anyContains(sentTo(USER_1), "Комната"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: /join по коду добавляет игрока и уведомляет хозяина")
+    void joinRoomCommand() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+
+        handler.handle(textUpdate(USER_2, "/join " + code));
+
+        assertEquals(BotState.IN_ROOM, sessions.get(USER_2).getState());
+        assertEquals(code, sessions.get(USER_2).getRoomCode());
+        assertTrue(anyContains(sentTo(USER_1), "вошёл в комнату"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: /join с неверным кодом даёт понятный ответ")
+    void joinUnknownRoomCommand() {
+        handler.handle(textUpdate(USER_1, "/join ZZZZZ"));
+
+        assertTrue(anyContains(sentTo(USER_1), "не найдена"));
+        assertNull(sessions.get(USER_1));
+    }
+
+    @Test
+    @DisplayName("Комнаты: /begin не-хозяином отклоняется")
+    void beginByNonHostIsRejected() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+        handler.handle(textUpdate(USER_2, "/join " + code));
+
+        handler.handle(textUpdate(USER_2, "/begin"));
+
+        assertTrue(anyContains(sentTo(USER_2), "только хозяин"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: /begin с одним игроком просит второго")
+    void beginAloneIsRejected() {
+        handler.handle(textUpdate(USER_1, "/create"));
+
+        handler.handle(textUpdate(USER_1, "/begin"));
+
+        assertTrue(anyContains(sentTo(USER_1), "минимум 2"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: /room показывает код и участников")
+    void roomInfoCommand() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+
+        handler.handle(textUpdate(USER_1, "/room"));
+
+        assertTrue(anyContains(sentTo(USER_1), "Комната " + code));
+    }
+
+    @Test
+    @DisplayName("Комнаты: обычная команда внутри комнаты недоступна")
+    void otherCommandsUnavailableInRoom() {
+        handler.handle(textUpdate(USER_1, "/create"));
+
+        handler.handle(textUpdate(USER_1, "/help"));
+
+        assertTrue(anyContains(sentTo(USER_1), "недоступно"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: /leave выводит из комнаты и сбрасывает сессию")
+    void leaveRoomCommand() {
+        handler.handle(textUpdate(USER_1, "/create"));
+
+        handler.handle(textUpdate(USER_1, "/leave"));
+
+        assertNull(sessions.get(USER_1), "сессия сброшена");
+        assertTrue(anyContains(sentTo(USER_1), "вышел из комнаты"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: игрок в комнате не попадает в одиночную игру")
+    void roomPlayerIsNotRoutedToSoloGame() {
+        handler.handle(textUpdate(USER_1, "/create"));
+
+        handler.handle(textUpdate(USER_1, "/play"));
+
+        assertEquals(BotState.IN_ROOM, sessions.get(USER_1).getState(),
+                "состояние комнаты не должно смениться на CHOOSING_GAME");
+        assertFalse(anyContains(sentTo(USER_1), "Выбери игру"));
+    }
+
+    @Test
+    @DisplayName("Комнаты: полный сценарий на реальном движке Blackjack")
+    void fullRoomGameFlowWithRealEngine() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+        handler.handle(textUpdate(USER_2, "/join " + code));
+
+        handler.handle(textUpdate(USER_1, "/begin"));
+        assertTrue(anyContains(sentTo(USER_1), "карты"), "первому игроку пришли его карты");
+        assertTrue(anyContains(sentTo(USER_2), "карты"), "второму тоже");
+
+        handler.handle(textUpdate(USER_1, "хватит"));
+        handler.handle(textUpdate(USER_2, "хватит"));
+
+        verify(database, atLeastOnce()).recordResult(eq(USER_1), eq("blackjack"), any());
+        verify(database, atLeastOnce()).recordResult(eq(USER_2), eq("blackjack"), any());
+    }
+
+    private static String extractRoomCode(List<String> messages) {
+        for (String message : messages) {
+            int index = message.indexOf("Комната ");
+            if (index >= 0) {
+                String rest = message.substring(index + "Комната ".length()).trim();
+                return rest.split("\\s+")[0];
+            }
+        }
+        fail("в сообщениях нет кода комнаты");
+        return null;
+    }
 }
