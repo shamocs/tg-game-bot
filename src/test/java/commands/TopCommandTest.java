@@ -80,6 +80,41 @@ class TopCommandTest {
     }
 
     @Test
+    @DisplayName("Повторный execute возвращает обновлённый топ после изменения состояния")
+    void executeReturnsUpdatedLeaderboardAfterStateChange() {
+        String before = "🏆 Таблица лидеров (топ-10):\n\n"
+                + "1. Игрок #1 — 5 побед (6 игр)\n"
+                + "2. Игрок #2 — 3 победы (4 игры) (ты)\n";
+        String after = "🏆 Таблица лидеров (топ-10):\n\n"
+                + "1. Игрок #1 — 6 побед (7 игр) (ты)\n"
+                + "2. Игрок #2 — 5 побед (6 игр)\n";
+        when(database.getTopText(USER_ID, TopCommand.DEFAULT_LIMIT)).thenReturn(before, after);
+
+        String first = top.execute(USER_ID, "");
+        String second = top.execute(USER_ID, "");
+
+        assertEquals(before, first);
+        assertEquals(after, second);
+        assertNotEquals(first, second);
+        assertTrue(second.indexOf("6 побед") < second.indexOf("5 побед"));
+        assertTrue(second.contains("(ты)"));
+        verify(database, times(2)).getTopText(USER_ID, TopCommand.DEFAULT_LIMIT);
+    }
+
+    @Test
+    @DisplayName("После изменения состояния запрос идёт от имени того же пользователя")
+    void repeatedExecuteKeepsRequesterChatId() {
+        when(database.getTopText(USER_ID, TopCommand.DEFAULT_LIMIT))
+                .thenReturn("до изменения", "после изменения");
+
+        top.execute(USER_ID, "");
+        String updated = top.execute(USER_ID, "");
+
+        assertEquals("после изменения", updated);
+        verify(database, times(2)).getTopText(USER_ID, TopCommand.DEFAULT_LIMIT);
+    }
+
+    @Test
     @DisplayName("Лимит по умолчанию — 10")
     void defaultLimitIsTen() {
         assertEquals(10, TopCommand.DEFAULT_LIMIT);

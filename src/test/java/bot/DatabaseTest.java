@@ -216,6 +216,70 @@ class DatabaseTest {
         assertFalse(result.contains("(ты)"));
     }
 
+    // проверяет, что после роста побед игрок поднимается на первое место и получает пометку (ты)
+    @Test
+    void getTopTextReflectsStateChangeAndReordersLeaders() throws SQLException {
+        Database db = createDatabaseWithMockedConnection();
+        // первый запрос: лидирует игрок 222, запросивший 111 — второй
+        // второй запрос: 111 отыграл три победы и вышел на первое место
+        when(resultSet.next()).thenReturn(true, true, false, true, true, false);
+        when(resultSet.getLong("chat_id")).thenReturn(222L, 111L, 111L, 222L);
+        when(resultSet.getInt("wins")).thenReturn(5, 3, 6, 5);
+        when(resultSet.getInt("games_played")).thenReturn(6, 4, 7, 6);
+
+        String before = db.getTopText(111L, 10);
+        String after = db.getTopText(111L, 10);
+
+        assertTrue(before.contains("1. Игрок #1 — 5 побед (6 игр)\n"));
+        assertTrue(before.contains("2. Игрок #2 — 3 победы (4 игры) (ты)"));
+        assertTrue(after.contains("1. Игрок #1 — 6 побед (7 игр) (ты)"));
+        assertTrue(after.contains("2. Игрок #2 — 5 побед (6 игр)"));
+        assertFalse(after.contains("2. Игрок #2 — 5 побед (6 игр) (ты)"));
+        assertTrue(after.indexOf("6 побед") < after.indexOf("5 побед"));
+        assertFalse(after.contains("222"));
+        assertFalse(after.contains("111"));
+    }
+
+    // проверяет, что изменившиеся победы и игры попадают в вывод без смены порядка
+    @Test
+    void getTopTextShowsUpdatedNumbersWithoutOrderChange() throws SQLException {
+        Database db = createDatabaseWithMockedConnection();
+        when(resultSet.next()).thenReturn(true, true, false, true, true, false);
+        when(resultSet.getLong("chat_id")).thenReturn(111L, 222L, 111L, 222L);
+        when(resultSet.getInt("wins")).thenReturn(3, 2, 4, 2);
+        when(resultSet.getInt("games_played")).thenReturn(4, 3, 5, 4);
+
+        String before = db.getTopText(111L, 10);
+        String after = db.getTopText(111L, 10);
+
+        assertTrue(before.contains("1. Игрок #1 — 3 победы (4 игры) (ты)"));
+        assertTrue(before.contains("2. Игрок #2 — 2 победы (3 игры)"));
+        assertTrue(after.contains("1. Игрок #1 — 4 победы (5 игр) (ты)"));
+        assertTrue(after.contains("2. Игрок #2 — 2 победы (4 игры)"));
+        assertFalse(after.contains("3 победы (4 игры)"));
+        assertFalse(after.contains("2 победы (3 игры)"));
+        assertTrue(after.indexOf("4 победы") < after.indexOf("2 победы"));
+    }
+
+    // проверяет, что пометка (ты) переезжает вместе с игроком при смене лидера
+    @Test
+    void getTopTextKeepsRequesterMarkerWhenLeaderChanges() throws SQLException {
+        Database db = createDatabaseWithMockedConnection();
+        when(resultSet.next()).thenReturn(true, true, false, true, true, false);
+        when(resultSet.getLong("chat_id")).thenReturn(111L, 222L, 222L, 111L);
+        when(resultSet.getInt("wins")).thenReturn(7, 5, 8, 7);
+        when(resultSet.getInt("games_played")).thenReturn(8, 6, 9, 8);
+
+        String before = db.getTopText(111L, 10);
+        String after = db.getTopText(111L, 10);
+
+        assertTrue(before.contains("1. Игрок #1 — 7 побед (8 игр) (ты)\n"));
+        assertFalse(before.contains("2. Игрок #2 — 5 побед (6 игр) (ты)"));
+        assertTrue(after.contains("1. Игрок #1 — 8 побед (9 игр)\n"));
+        assertFalse(after.contains("1. Игрок #1 — 8 побед (9 игр) (ты)"));
+        assertTrue(after.contains("2. Игрок #2 — 7 побед (8 игр) (ты)"));
+    }
+
     // проверяет, что ошибка чтения лидерборда не роняет программу
     @Test
     void getTopTextSwallowsSqlException() throws SQLException {
