@@ -176,7 +176,9 @@ public class RoomService {
             out.addAll(toActive(room, update.broadcast()));
         }
         for (Map.Entry<Long, String> entry : update.personal().entrySet()) {
-            out.add(new OutgoingMessage(entry.getKey(), entry.getValue()));
+            boolean current = update.currentPlayerId() != null
+                    && update.currentPlayerId().equals(entry.getKey());
+            out.add(new OutgoingMessage(entry.getKey(), entry.getValue(), current));
         }
 
         recordResults(room, update.results());

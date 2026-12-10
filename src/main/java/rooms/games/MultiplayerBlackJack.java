@@ -48,8 +48,8 @@ public class MultiplayerBlackJack implements RoomGame {
         room.setGameState(state);
 
         Long currentPlayerId = getCurrentPlayerId(state);
-        String broadcast = makeBroadcast(room, state, currentPlayerId);
-        Map<Long, String> personal = makePersonal(room, state, currentPlayerId, null, null);
+        String broadcast = makeBroadcast(room, state, currentPlayerId, Map.of());
+        Map<Long, String> personal = makePersonal(room, state, currentPlayerId, null, null, Map.of());
 
         return new RoomUpdate(broadcast, personal, currentPlayerId, false, Map.of());
     }
@@ -108,8 +108,8 @@ public class MultiplayerBlackJack implements RoomGame {
         checkAndFinishIfNeeded(state, results);
 
         Long nextPlayerId = getCurrentPlayerId(state);
-        String broadcast = makeBroadcast(room, state, nextPlayerId);
-        Map<Long, String> personal = makePersonal(room, state, nextPlayerId, playerId, noteForActor);
+        String broadcast = makeBroadcast(room, state, nextPlayerId, results);
+        Map<Long, String> personal = makePersonal(room, state, nextPlayerId, playerId, noteForActor, results);
 
         return new RoomUpdate(broadcast, personal, nextPlayerId, state.finished, results);
     }
@@ -142,8 +142,8 @@ public class MultiplayerBlackJack implements RoomGame {
         checkAndFinishIfNeeded(state, results);
 
         Long nextPlayerId = getCurrentPlayerId(state);
-        String broadcast = makeBroadcast(room, state, nextPlayerId);
-        Map<Long, String> allPersonal = makePersonal(room, state, nextPlayerId, playerId, "Вы вышли. Засчитано поражение.");
+        String broadcast = makeBroadcast(room, state, nextPlayerId, results);
+        Map<Long, String> allPersonal = makePersonal(room, state, nextPlayerId, playerId, "Вы вышли. Засчитано поражение.", results);
 
         return new RoomUpdate(broadcast, allPersonal, nextPlayerId, state.finished, results);
     }
@@ -243,7 +243,8 @@ public class MultiplayerBlackJack implements RoomGame {
         }
     }
 
-    private String makeBroadcast(RoomContext room, MultiplayerBlackJackState state, Long currentPlayerId) {
+    private String makeBroadcast(RoomContext room, MultiplayerBlackJackState state,
+                                 Long currentPlayerId, Map<Long, PlayerResult> results) {
         StringBuilder sb = new StringBuilder();
 
         if (state.finished && state.dealerPlayed) {
@@ -274,13 +275,54 @@ public class MultiplayerBlackJack implements RoomGame {
             sb.append("\n");
         }
 
-        if (!state.finished && currentPlayerId != null) {
+        if (state.finished) {
+            sb.append("\n🏆 Итоги:\n");
+            for (long id : state.turnOrder) {
+                PlayerResult result = results.get(id);
+                if (result == null) {
+                    continue;
+                }
+                PlayerHand h = state.hands.get(id);
+                sb.append("- ").append(getPlayerName(room, id)).append(": ");
+                if (h.getStatus() == HandStatus.BUST) {
+                    sb.append("перебор");
+                } else if (h.getStatus() == HandStatus.LEFT) {
+                    sb.append("вышел");
+                } else {
+                    sb.append(countScore(h.getCards())).append(" очков");
+                }
+                sb.append(" — ").append(resultWord(result)).append("\n");
+            }
+            sb.append("\nПартия завершена.");
+        } else if (currentPlayerId != null) {
             sb.append("Сейчас ход ").append(getPlayerName(room, currentPlayerId)).append(".");
-        } else if (state.finished) {
-            sb.append("Партия завершена.");
         }
 
         return sb.toString().trim();
+    }
+
+    private static String resultWord(PlayerResult result) {
+        switch (result) {
+            case WIN:
+                return "победа";
+            case DRAW:
+                return "ничья";
+            case LOSS:
+            default:
+                return "поражение";
+        }
+    }
+
+    private static String personalResult(PlayerResult result) {
+        switch (result) {
+            case WIN:
+                return "🎉 Вы выиграли!";
+            case DRAW:
+                return "🤝 Ничья.";
+            case LOSS:
+            default:
+                return "😞 Вы проиграли.";
+        }
     }
 
     private Map<Long, String> makePersonal(
@@ -288,7 +330,8 @@ public class MultiplayerBlackJack implements RoomGame {
             MultiplayerBlackJackState state,
             Long currentPlayerId,
             Long actorId,
-            String actorNote
+            String actorNote,
+            Map<Long, PlayerResult> results
     ) {
         Map<Long, String> map = new HashMap<>();
 
@@ -315,6 +358,13 @@ public class MultiplayerBlackJack implements RoomGame {
                     } else {
                         sb.append("\nСейчас ход ").append(getPlayerName(room, currentPlayerId)).append(".");
                     }
+                }
+            }
+
+            if (state.finished) {
+                PlayerResult result = results.get(id);
+                if (result != null) {
+                    sb.append("\n").append(personalResult(result));
                 }
             }
 

@@ -62,6 +62,16 @@ class KeyboardsTest {
     }
 
     @Test
+    void roomLobbyHasStartAndLeaveButtons() {
+        InlineKeyboardMarkup markup = Keyboards.roomLobby();
+
+        assertNotNull(markup);
+        assertTrue(hasButton(markup, "Начать игру", "room:begin"));
+        assertTrue(hasButton(markup, "Выйти", "room:leave"));
+        assertEquals(2, allButtons(markup).size());
+    }
+
+    @Test
     void rideTheBusByReplyReturnsExpectedKeyboards() {
         assertNull(Keyboards.rideTheBusByReply(null));
         assertNull(Keyboards.rideTheBusByReply("Просто какой-то текст"));

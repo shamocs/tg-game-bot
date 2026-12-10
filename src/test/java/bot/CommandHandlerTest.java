@@ -16,6 +16,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -445,6 +446,44 @@ class CommandHandlerTest {
 
         verify(database, atLeastOnce()).recordResult(eq(USER_1), eq("blackjack"), any());
         verify(database, atLeastOnce()).recordResult(eq(USER_2), eq("blackjack"), any());
+    }
+
+    @Test
+    @DisplayName("Комнаты: кнопки хода приходят только текущему игроку")
+    void moveKeyboardOnlyForCurrentPlayer() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+        handler.handle(textUpdate(USER_2, "/join " + code));
+
+        handler.handle(textUpdate(USER_1, "/begin"));
+
+        assertTrue(hasMoveKeyboard(USER_1), "текущий игрок должен получить кнопки «взять/хватит»");
+        assertFalse(hasMoveKeyboard(USER_2), "ожидающий игрок кнопок не получает");
+    }
+
+    @Test
+    @DisplayName("Комнаты: после хода кнопки переходят следующему игроку")
+    void moveKeyboardPassesToNextPlayer() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+        handler.handle(textUpdate(USER_2, "/join " + code));
+        handler.handle(textUpdate(USER_1, "/begin"));
+
+        handler.handle(textUpdate(USER_1, "хватит"));
+
+        assertTrue(hasMoveKeyboard(USER_2), "после хода USER_1 ходит USER_2");
+    }
+
+    private boolean hasMoveKeyboard(long chatId) {
+        ArgumentCaptor<InlineKeyboardMarkup> captor =
+                ArgumentCaptor.forClass(InlineKeyboardMarkup.class);
+        verify(bot, atLeast(0)).sendText(eq(chatId), anyString(), captor.capture());
+        return captor.getAllValues().stream()
+                .filter(markup -> markup != null && markup.getKeyboard() != null)
+                .flatMap(markup -> markup.getKeyboard().stream())
+                .flatMap(List::stream)
+                .anyMatch(button -> button.getCallbackData() != null
+                        && button.getCallbackData().startsWith("move:"));
     }
 
     private static String extractRoomCode(List<String> messages) {

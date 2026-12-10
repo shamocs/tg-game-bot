@@ -331,9 +331,14 @@ public class CommandHandler {
     private void send(List<OutgoingMessage> messages) {
         for (OutgoingMessage message : messages) {
             Room room = rooms.findByPlayer(message.chatId());
-            boolean inLobby = room != null && room.phase() == RoomPhase.LOBBY;
-            if (inLobby) {
+            if (room == null) {
+                bot.sendText(message.chatId(), message.text());
+                continue;
+            }
+            if (room.phase() == RoomPhase.LOBBY) {
                 bot.sendText(message.chatId(), message.text(), roomKeyboard());
+            } else if (room.phase() == RoomPhase.PLAYING && message.moveKeyboard()) {
+                bot.sendText(message.chatId(), message.text(), Keyboards.blackjackMove());
             } else {
                 bot.sendText(message.chatId(), message.text());
             }
