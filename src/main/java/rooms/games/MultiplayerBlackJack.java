@@ -19,12 +19,10 @@ public class MultiplayerBlackJack implements RoomGame {
     public MultiplayerBlackJack() {
     }
 
-    @Override
     public String gameId() {
         return "blackjack";
     }
 
-    @Override
     public RoomUpdate start(RoomContext room) {
         MultiplayerBlackJackState state = new MultiplayerBlackJackState();
         state.deck = new Deck();
@@ -56,7 +54,6 @@ public class MultiplayerBlackJack implements RoomGame {
         return new RoomUpdate(broadcast, personal, currentPlayerId, false, Map.of());
     }
 
-    @Override
     public RoomUpdate move(RoomContext room, long playerId, String input) {
         MultiplayerBlackJackState state = (MultiplayerBlackJackState) room.getGameState();
         if (state == null || state.finished) {
@@ -117,7 +114,6 @@ public class MultiplayerBlackJack implements RoomGame {
         return new RoomUpdate(broadcast, personal, nextPlayerId, state.finished, results);
     }
 
-    @Override
     public RoomUpdate leave(RoomContext room, long playerId) {
         MultiplayerBlackJackState state = (MultiplayerBlackJackState) room.getGameState();
         Map<Long, PlayerResult> results = new HashMap<>();
