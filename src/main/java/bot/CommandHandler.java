@@ -179,12 +179,22 @@ public class CommandHandler {
         GameSession session = sessions.get(chatId);
         session.setCurrentGame(gameId);
         String startReply = gameService.startGame(gameId, session);
-        sendGameReply(chatId, startReply, moveKeyboardFor(gameId, startReply), session);
+        sendGameReply(chatId, withHintHint(gameId, startReply), moveKeyboardFor(gameId, startReply), session);
     }
 
     private void handleLose(long chatId) {
         LoseCommand lose = new LoseCommand(sessions, bot);
         lose.execute(chatId, "");
+    }
+
+    /** Подсказка по кнопке. */
+    private void handleHint(long chatId) {
+        if (!sessions.hasActive(chatId)
+                || sessions.get(chatId).getState() != BotState.WAITING_FOR_MOVE) {
+            bot.sendText(chatId, "Подсказка доступна в партии блэкджека. Начни: /play");
+            return;
+        }
+        bot.sendText(chatId, registry.getCommand("/hint").execute(chatId, ""));
     }
 
     private void handleGameOver(long chatId, String text) {
@@ -199,7 +209,7 @@ public class CommandHandler {
             GameSession session = sessions.get(chatId);
             String gameId = session.getCurrentGame() != null ? session.getCurrentGame() : "blackjack";
             String startReply = gameService.startGame(gameId, session);
-            sendGameReply(chatId, startReply, moveKeyboardFor(gameId, startReply), session);
+            sendGameReply(chatId, withHintHint(gameId, startReply), moveKeyboardFor(gameId, startReply), session);
             return;
         }
 
@@ -237,34 +247,52 @@ public class CommandHandler {
         sendGameReply(chatId, reply, moveKeyboardFor(gameId, reply), session);
     }
 
-    /** Отправляет ответ игры; для блэкджека прикладывает картинки карт. */
+    /**
+     * Отправляет ответ игры: карты игрока и дилер отдельными сообщениями,
+     * затем текст с клавиатурой.
+     */
     private void sendGameReply(long chatId, String text, InlineKeyboardMarkup keyboard, GameSession session) {
-        List<BotAttachment> attachments = cardAttachments(session);
-        if (attachments.isEmpty()) {
-            bot.sendText(chatId, text, keyboard);
-        } else {
-            bot.send(chatId, BotReply.of(text, attachments).withKeyboard(keyboard));
+        if (isBlackjack(session)) {
+            List<BotAttachment> playerCards = cardAttachments(session, session.getGameContext(), true);
+            if (!playerCards.isEmpty()) {
+                playerCards.set(0, playerCards.get(0).withCaption("Ваши карты"));
+                bot.send(chatId, BotReply.of(null, playerCards));
+            }
+
+            List<BotAttachment> dealerCards = cardAttachments(session, session.getGameContext(), false);
+            if (!dealerCards.isEmpty()) {
+                String caption = dealerCards.size() == 1 ? "Карта дилера" : "Карты дилера";
+                dealerCards.set(0, dealerCards.get(0).withCaption(caption));
+                bot.send(chatId, BotReply.of(null, dealerCards));
+            }
         }
+        bot.sendText(chatId, text, keyboard);
     }
 
-    /** Видимые карты: свои всегда, дилер — одна до конца партии. */
-    private List<BotAttachment> cardAttachments(GameSession session) {
-        if (session == null
-                || !"blackjack".equals(session.getCurrentGame())
-                || !(session.getGameContext() instanceof BlackJackState)) {
-            return List.of();
+    private boolean isBlackjack(GameSession session) {
+        return session != null
+                && "blackjack".equals(session.getCurrentGame())
+                && session.getGameContext() instanceof BlackJackState;
+    }
+
+    /** Карты игрока или дилера; дилер до конца партии показывает одну карту. */
+    private List<BotAttachment> cardAttachments(GameSession session, Object context, boolean player) {
+        BlackJackState state = (BlackJackState) context;
+        List<Card> cards;
+        int visible;
+        if (player) {
+            cards = state.playerCards;
+            visible = cards.size();
+        } else {
+            cards = state.dealerCards;
+            visible = session.getState() == BotState.GAME_OVER
+                    ? cards.size()
+                    : Math.min(1, cards.size());
         }
 
-        BlackJackState state = (BlackJackState) session.getGameContext();
         List<BotAttachment> result = new ArrayList<>();
-        for (Card card : state.playerCards) {
-            addCard(result, card);
-        }
-        int visibleDealer = session.getState() == BotState.GAME_OVER
-                ? state.dealerCards.size()
-                : Math.min(1, state.dealerCards.size());
-        for (int i = 0; i < visibleDealer; i++) {
-            addCard(result, state.dealerCards.get(i));
+        for (int i = 0; i < visible; i++) {
+            addCard(result, cards.get(i));
         }
         return result;
     }
@@ -274,6 +302,14 @@ public class CommandHandler {
         if (url != null) {
             attachments.add(BotAttachment.imageUrl(url));
         }
+    }
+
+    /** Добавляет к старту блэкджека подсказку про /hint. */
+    private String withHintHint(String gameId, String text) {
+        if ("blackjack".equals(gameId) && !text.contains("/hint")) {
+            return text + "\n\n💡 /hint или кнопка «Подсказка» — совет по ходу.";
+        }
+        return text;
     }
 
     private InlineKeyboardMarkup moveKeyboardFor(String gameId, String reply) {
@@ -306,6 +342,11 @@ public class CommandHandler {
             return;
         }
 
+        if (data.equals("hint")) {
+            handleHint(chatId);
+            return;
+        }
+
         if (data.startsWith("game:")) {
             if (!sessions.hasActive(chatId) || sessions.get(chatId).getState() != BotState.CHOOSING_GAME) {
                 return;
@@ -315,7 +356,7 @@ public class CommandHandler {
             GameSession session = sessions.get(chatId);
             session.setCurrentGame(gameId);
             String startReply = gameService.startGame(gameId, session);
-            sendGameReply(chatId, startReply, moveKeyboardFor(gameId, startReply), session);
+            sendGameReply(chatId, withHintHint(gameId, startReply), moveKeyboardFor(gameId, startReply), session);
             return;
         }
         if (data.startsWith("move:")){

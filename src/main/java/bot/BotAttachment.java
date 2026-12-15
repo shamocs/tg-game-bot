@@ -24,8 +24,17 @@ public record BotAttachment(Kind kind, String url, byte[] bytes, String caption)
         return new BotAttachment(Kind.URL, url, null, null);
     }
 
+    /** Картинка по ссылке с подписью. */
+    public static BotAttachment imageUrl(String url, String caption) {
+        return new BotAttachment(Kind.URL, url, null, caption);
+    }
+
     /** Готовая картинка, например отрендеренный график. */
     public static BotAttachment imageBytes(byte[] bytes, String caption) {
         return new BotAttachment(Kind.BYTES, null, bytes, caption);
+    }
+
+    public BotAttachment withCaption(String caption) {
+        return new BotAttachment(kind, url, bytes, caption);
     }
 }

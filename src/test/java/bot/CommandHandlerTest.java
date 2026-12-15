@@ -8,12 +8,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import static org.mockito.ArgumentMatchers.nullable;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -497,19 +499,45 @@ class CommandHandlerTest {
     }
 
     @Test
-    @DisplayName("Карты: старт блэкджека присылает изображения карт")
-    void blackjackStartSendsCardImages() {
+    @DisplayName("Карты: старт блэкджека присылает карты игрока и дилера раздельно")
+    void blackjackStartSendsCardsSeparately() {
         handler.handle(textUpdate(USER_1, "/play"));
         handler.handle(textUpdate(USER_1, "1"));
 
         ArgumentCaptor<BotReply> captor = ArgumentCaptor.forClass(BotReply.class);
-        verify(bot, atLeastOnce()).send(eq(USER_1), captor.capture());
+        verify(bot, atLeast(2)).send(eq(USER_1), captor.capture());
 
-        BotReply reply = captor.getValue();
-        assertTrue(reply.text().contains("Блэкджек"), reply.text());
-        assertTrue(reply.attachments().size() >= 3, "две карты игрока и открытая карта дилера");
-        assertTrue(reply.attachments().stream()
-                .allMatch(a -> a.kind() == BotAttachment.Kind.URL));
+        List<BotReply> replies = captor.getAllValues();
+        List<BotAttachment> all = new ArrayList<>();
+        for (BotReply reply : replies) {
+            all.addAll(reply.attachments());
+        }
+
+        assertTrue(all.size() >= 3, "две карты игрока и карта дилера");
+        assertTrue(all.stream().allMatch(a -> a.kind() == BotAttachment.Kind.URL));
+        assertTrue(all.stream().anyMatch(a -> "Ваши карты".equals(a.caption())));
+        assertTrue(all.stream().anyMatch(a -> a.caption() != null && a.caption().startsWith("Карта дилера")));
+        assertTrue(anyContains(sentTo(USER_1), "Блэкджек"));
+        assertTrue(anyContains(sentTo(USER_1), "Подсказка"));
+    }
+
+    @Test
+    @DisplayName("Подсказка: кнопка «Подсказка» в партии выдаёт совет")
+    void hintButtonWorks() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+
+        CallbackQuery callback = mock(CallbackQuery.class);
+        Message message = mock(Message.class);
+        when(callback.getData()).thenReturn("hint");
+        when(callback.getMessage()).thenReturn(message);
+        when(message.getChatId()).thenReturn(USER_1);
+        when(callback.getId()).thenReturn("cb-1");
+
+        handler.handleCallback(callback);
+
+        assertTrue(anyContains(sentTo(USER_1), "Совет:"));
+        verify(bot).answerCallback("cb-1");
     }
 
     @Test

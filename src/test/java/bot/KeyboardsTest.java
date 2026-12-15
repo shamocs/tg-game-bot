@@ -40,6 +40,7 @@ class KeyboardsTest {
         assertNotNull(markup);
         assertTrue(hasButton(markup, "Взять", "move:взять"));
         assertTrue(hasButton(markup, "Хватит", "move:хватит"));
+        assertTrue(hasButton(markup, "💡 Подсказка", "hint"));
     }
 
     @Test
