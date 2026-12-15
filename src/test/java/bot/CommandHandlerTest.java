@@ -474,6 +474,26 @@ class CommandHandlerTest {
         assertTrue(hasMoveKeyboard(USER_2), "после хода USER_1 ходит USER_2");
     }
 
+    @Test
+    @DisplayName("Подсказка: /hint вне партии сообщает, что подсказывать нечего")
+    void hintOutsideGame() {
+        handler.handle(textUpdate(USER_1, "/hint"));
+
+        assertTrue(anyContains(sentTo(USER_1), "нечего подсказывать"));
+    }
+
+    @Test
+    @DisplayName("Подсказка: /hint в блэкджеке выдаёт совет")
+    void hintDuringBlackjack() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+
+        handler.handle(textUpdate(USER_1, "/hint"));
+
+        assertTrue(anyContains(sentTo(USER_1), "Совет:"));
+        assertTrue(anyContains(sentTo(USER_1), "Перебор при доборе"));
+    }
+
     private boolean hasMoveKeyboard(long chatId) {
         ArgumentCaptor<InlineKeyboardMarkup> captor =
                 ArgumentCaptor.forClass(InlineKeyboardMarkup.class);

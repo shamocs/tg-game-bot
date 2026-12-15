@@ -23,7 +23,7 @@ class CommandRegistryTest {
     // ---------- содержимое по умолчанию ----------
 
     @Test
-    @DisplayName("Конструктор регистрирует все 11 команд (ключи со слешем)")
+    @DisplayName("Конструктор регистрирует все 12 команд (ключи со слешем)")
     void constructorRegistersDefaultCommands() {
         assertNotNull(registry.getCommand("/play"),    "play не зарегистрирован");
         assertNotNull(registry.getCommand("/help"),    "help не зарегистрирован");
@@ -31,12 +31,13 @@ class CommandRegistryTest {
         assertNotNull(registry.getCommand("/about"),   "about не зарегистрирован");
         assertNotNull(registry.getCommand("/stats"),   "stats не зарегистрирован");
         assertNotNull(registry.getCommand("/top"),     "top не зарегистрирован");
+        assertNotNull(registry.getCommand("/hint"),    "hint не зарегистрирован");
         assertNotNull(registry.getCommand("/create"),  "create не зарегистрирован");
         assertNotNull(registry.getCommand("/join"),    "join не зарегистрирован");
         assertNotNull(registry.getCommand("/begin"),   "begin не зарегистрирован");
         assertNotNull(registry.getCommand("/room"),    "room не зарегистрирован");
         assertNotNull(registry.getCommand("/leave"),   "leave не зарегистрирован");
-        assertEquals(11, registry.getAll().size(), "должно быть ровно 11 команд");
+        assertEquals(12, registry.getAll().size(), "должно быть ровно 12 команд");
     }
 
     @Test
@@ -48,6 +49,7 @@ class CommandRegistryTest {
         assertInstanceOf(AboutCommand.class,   registry.getCommand("/about"));
         assertInstanceOf(StatsCommand.class,   registry.getCommand("/stats"));
         assertInstanceOf(TopCommand.class,     registry.getCommand("/top"));
+        assertInstanceOf(HintCommand.class,    registry.getCommand("/hint"));
         assertInstanceOf(CreateRoomCommand.class, registry.getCommand("/create"));
         assertInstanceOf(JoinRoomCommand.class,   registry.getCommand("/join"));
         assertInstanceOf(BeginRoomCommand.class,  registry.getCommand("/begin"));
@@ -95,7 +97,7 @@ class CommandRegistryTest {
         registry.registerCommand(custom);
 
         assertSame(custom, registry.getCommand("/custom"));
-        assertEquals(12, registry.getAll().size());
+        assertEquals(13, registry.getAll().size());
     }
 
     @Test
@@ -108,7 +110,7 @@ class CommandRegistryTest {
         registry.registerCommand(second);
 
         assertSame(second, registry.getCommand("/dup"), "должна остаться последняя зарегистрированная");
-        assertEquals(12, registry.getAll().size(), "размер не должен вырасти при перезаписи");
+        assertEquals(13, registry.getAll().size(), "размер не должен вырасти при перезаписи");
     }
 
     // ---------- контракт: слеш — часть ключа, регистр не нормализуется ----------

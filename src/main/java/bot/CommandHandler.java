@@ -126,6 +126,8 @@ public class CommandHandler {
                     handleCancel(chatId);
                 } else if (text.equals("/lose")) {
                     handleLose(chatId);
+                } else if (text.equals("/hint")) {
+                    bot.sendText(chatId, registry.getCommand("/hint").execute(chatId, ""));
                 } else {
                     handleMove(chatId, text);
                 }
