@@ -3,6 +3,7 @@ package bot;
 import botservices.BotState;
 import botservices.SessionManager;
 import commands.TopCommand;
+import stats.StatLine;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import static org.mockito.ArgumentMatchers.nullable;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -492,6 +494,35 @@ class CommandHandlerTest {
 
         assertTrue(anyContains(sentTo(USER_1), "Совет:"));
         assertTrue(anyContains(sentTo(USER_1), "Перебор при доборе"));
+    }
+
+    @Test
+    @DisplayName("Карты: старт блэкджека присылает изображения карт")
+    void blackjackStartSendsCardImages() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+
+        ArgumentCaptor<BotReply> captor = ArgumentCaptor.forClass(BotReply.class);
+        verify(bot, atLeastOnce()).send(eq(USER_1), captor.capture());
+
+        BotReply reply = captor.getValue();
+        assertTrue(reply.text().contains("Блэкджек"), reply.text());
+        assertTrue(reply.attachments().size() >= 3, "две карты игрока и открытая карта дилера");
+        assertTrue(reply.attachments().stream()
+                .allMatch(a -> a.kind() == BotAttachment.Kind.URL));
+    }
+
+    @Test
+    @DisplayName("Статистика: /stats присылает график")
+    void statsSendsChart() {
+        when(database.getStatsText(USER_1)).thenReturn("Всего: 3 игры");
+        when(database.getStats(USER_1)).thenReturn(Map.of("blackjack", new StatLine(1, 1, 1)));
+
+        handler.handle(textUpdate(USER_1, "/stats"));
+
+        ArgumentCaptor<BotReply> captor = ArgumentCaptor.forClass(BotReply.class);
+        verify(bot).send(eq(USER_1), captor.capture());
+        assertTrue(captor.getValue().hasAttachments(), "должен прийти график");
     }
 
     private boolean hasMoveKeyboard(long chatId) {

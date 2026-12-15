@@ -9,16 +9,21 @@ import botservices.SessionManager;
 import botservices.GameService;
 import botservices.OutgoingMessage;
 import commands.CommandRegistry;
+import commands.BotReplyCommand;
 import botservices.GameSession;
 import botservices.BotState;
 import commands.Command;
 import commands.LoseCommand;
 import commands.RoomAwareCommand;
+import cards.CardImages;
+import games.BlackJackState;
+import games.Card;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import rooms.Room;
 import rooms.RoomManager;
 import rooms.RoomPhase;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -174,7 +179,7 @@ public class CommandHandler {
         GameSession session = sessions.get(chatId);
         session.setCurrentGame(gameId);
         String startReply = gameService.startGame(gameId, session);
-        bot.sendText(chatId, startReply, moveKeyboardFor(gameId, startReply));
+        sendGameReply(chatId, startReply, moveKeyboardFor(gameId, startReply), session);
     }
 
     private void handleLose(long chatId) {
@@ -194,7 +199,7 @@ public class CommandHandler {
             GameSession session = sessions.get(chatId);
             String gameId = session.getCurrentGame() != null ? session.getCurrentGame() : "blackjack";
             String startReply = gameService.startGame(gameId, session);
-            bot.sendText(chatId, startReply, moveKeyboardFor(gameId, startReply));
+            sendGameReply(chatId, startReply, moveKeyboardFor(gameId, startReply), session);
             return;
         }
 
@@ -225,11 +230,50 @@ public class CommandHandler {
             database.recordResult(chatId, gameId, res);
             sessions.transition(chatId, BotState.GAME_OVER);
             reply += "\n\n---\nНапиши 'ещё', чтобы сыграть ещё раз.\n/play — выбрать другую игру.\n/cancel — выйти в меню.";
-            bot.sendText(chatId, reply, Keyboards.gameOver());
+            sendGameReply(chatId, reply, Keyboards.gameOver(), session);
             return;
         }
 
-        bot.sendText(chatId, reply, moveKeyboardFor(gameId, reply));
+        sendGameReply(chatId, reply, moveKeyboardFor(gameId, reply), session);
+    }
+
+    /** Отправляет ответ игры; для блэкджека прикладывает картинки карт. */
+    private void sendGameReply(long chatId, String text, InlineKeyboardMarkup keyboard, GameSession session) {
+        List<BotAttachment> attachments = cardAttachments(session);
+        if (attachments.isEmpty()) {
+            bot.sendText(chatId, text, keyboard);
+        } else {
+            bot.send(chatId, BotReply.of(text, attachments).withKeyboard(keyboard));
+        }
+    }
+
+    /** Видимые карты: свои всегда, дилер — одна до конца партии. */
+    private List<BotAttachment> cardAttachments(GameSession session) {
+        if (session == null
+                || !"blackjack".equals(session.getCurrentGame())
+                || !(session.getGameContext() instanceof BlackJackState)) {
+            return List.of();
+        }
+
+        BlackJackState state = (BlackJackState) session.getGameContext();
+        List<BotAttachment> result = new ArrayList<>();
+        for (Card card : state.playerCards) {
+            addCard(result, card);
+        }
+        int visibleDealer = session.getState() == BotState.GAME_OVER
+                ? state.dealerCards.size()
+                : Math.min(1, state.dealerCards.size());
+        for (int i = 0; i < visibleDealer; i++) {
+            addCard(result, state.dealerCards.get(i));
+        }
+        return result;
+    }
+
+    private void addCard(List<BotAttachment> attachments, Card card) {
+        String url = CardImages.url(card);
+        if (url != null) {
+            attachments.add(BotAttachment.imageUrl(url));
+        }
     }
 
     private InlineKeyboardMarkup moveKeyboardFor(String gameId, String reply) {
@@ -271,7 +315,7 @@ public class CommandHandler {
             GameSession session = sessions.get(chatId);
             session.setCurrentGame(gameId);
             String startReply = gameService.startGame(gameId, session);
-            bot.sendText(chatId, startReply, moveKeyboardFor(gameId, startReply));
+            sendGameReply(chatId, startReply, moveKeyboardFor(gameId, startReply), session);
             return;
         }
         if (data.startsWith("move:")){
@@ -315,6 +359,11 @@ public class CommandHandler {
 
         if (cmd instanceof RoomAwareCommand) {
             send(((RoomAwareCommand) cmd).run(chatId, arg, displayName));
+            return;
+        }
+
+        if (cmd instanceof BotReplyCommand) {
+            bot.send(chatId, ((BotReplyCommand) cmd).reply(chatId, arg));
             return;
         }
 

@@ -6,6 +6,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import stats.StatLine;
 
 public class Database {
     private final String url;
@@ -88,6 +92,32 @@ public class Database {
         } catch (SQLException e) {
             System.err.println("Ошибка записи результата в БД: " + e.getMessage());
         }
+    }
+
+    /** Сырые цифры статистики для графика: игра -> победы/поражения/ничьи. */
+    public Map<String, StatLine> getStats(long chatId) {
+        String sql = """
+                SELECT game_id, wins, losses, draws
+                FROM player_game_stats
+                WHERE chat_id = ?
+                ORDER BY game_id
+                """;
+
+        Map<String, StatLine> result = new LinkedHashMap<>();
+        try (Connection conn = getConnection();
+             PreparedStatement st = conn.prepareStatement(sql)) {
+
+            st.setLong(1, chatId);
+            try (ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    result.put(rs.getString("game_id"),
+                            new StatLine(rs.getInt("wins"), rs.getInt("losses"), rs.getInt("draws")));
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Ошибка чтения статистики из БД: " + e.getMessage());
+        }
+        return result;
     }
 
     public String getStatsText(long chatId) {
