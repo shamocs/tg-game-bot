@@ -191,6 +191,8 @@ class MultiplayerBlackJackTest {
         assertTrue(bobPersonal.contains("2♣") || bobPersonal.contains("2"));
         assertFalse(bobPersonal.contains("K♠"));
         assertFalse(bobPersonal.contains("7♠"));
-        assertFalse(start.broadcast().contains("K♠"));
+
+        String hiddenDealerCard = state.dealerCards.get(1).toString();
+        assertFalse(start.broadcast().contains(hiddenDealerCard));
     }
 }
