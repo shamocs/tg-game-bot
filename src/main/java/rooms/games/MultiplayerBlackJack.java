@@ -1,5 +1,6 @@
 package rooms.games;
 
+import bot.Keyboards;
 import games.Card;
 import games.Deck;
 import rooms.PlayerResult;
@@ -294,6 +295,7 @@ public class MultiplayerBlackJack implements RoomGame {
                 sb.append(" — ").append(resultWord(result)).append("\n");
             }
             sb.append("\nПартия завершена.");
+            sb.append("\n/room - вернуться в комнату\n/cancel — выход");
         } else if (currentPlayerId != null) {
             sb.append("Сейчас ход ").append(getPlayerName(room, currentPlayerId)).append(".");
         }
@@ -316,12 +318,12 @@ public class MultiplayerBlackJack implements RoomGame {
     private static String personalResult(PlayerResult result) {
         switch (result) {
             case WIN:
-                return "🎉 Вы выиграли!";
+                return "Вы выиграли!";
             case DRAW:
-                return "🤝 Ничья.";
+                return "Ничья.";
             case LOSS:
             default:
-                return "😞 Вы проиграли.";
+                return "Вы проиграли.";
         }
     }
 

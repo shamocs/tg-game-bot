@@ -273,10 +273,14 @@ public class CommandHandler {
             return;
         }
         if (data.startsWith("move:")){
+            String moveText = data.substring("move:".length());
+            if (rooms.findByPlayer(chatId) != null) {
+                send(roomService.move(chatId,moveText));
+                return;
+            }
             if (!sessions.hasActive(chatId) || sessions.get(chatId).getState() != BotState.WAITING_FOR_MOVE) {
                 return;
             }
-            String moveText = data.substring("move:".length());
             handleMove(chatId, moveText);
             return;
         }

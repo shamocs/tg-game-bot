@@ -1,6 +1,8 @@
 package botservices;
 
 import bot.Database;
+import commands.CommandRegistry;
+import commands.HelpCommand;
 import rooms.JoinResult;
 import rooms.JoinStatus;
 import rooms.PlayerResult;
@@ -139,6 +141,7 @@ public class RoomService {
         rooms.leave(chatId);
         sessions.remove(chatId);
         out.add(new OutgoingMessage(chatId, "Ты вышел из комнаты."));
+
 
         Room stillAlive = rooms.findByCode(code);
         if (stillAlive != null) {
