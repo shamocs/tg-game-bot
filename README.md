@@ -444,11 +444,11 @@ Deck of Cards API используется как источник изобра�
 
 | Файл | Что внутри |
 |---|---|
-| [MULTIPLAYER_EXPLAINED.md](MULTIPLAYER_EXPLAINED.md) | как устроен мультиплеер: слои, вызовы, сценарии |
-| [MULTIPLAYER_CONTRACT.md](MULTIPLAYER_CONTRACT.md) | контракты комнат и разделение A/B |
-| [MULTIPLAYER_TESTS.md](MULTIPLAYER_TESTS.md) | разбор тестов мультиплеера |
-| [TASK6_CONTRACT.md](TASK6_CONTRACT.md) | контракты задачи 6 для напарника |
-| [TASK6_TESTS.md](TASK6_TESTS.md) | разбор тестов задачи 6 |
+| [MULTIPLAYER_EXPLAINED.md](other/MULTIPLAYER_EXPLAINED.md) | как устроен мультиплеер: слои, вызовы, сценарии |
+| [MULTIPLAYER_CONTRACT.md](other/MULTIPLAYER_CONTRACT.md) | контракты комнат и разделение A/B |
+| [MULTIPLAYER_TESTS.md](other/MULTIPLAYER_TESTS.md) | разбор тестов мультиплеера |
+| [TASK6_CONTRACT.md](other/TASK6_CONTRACT.md) | контракты задачи 6 для напарника |
+| [TASK6_TESTS.md](other/TASK6_TESTS.md) | разбор тестов задачи 6 |
 | [DECOMPOSITION.md](DECOMPOSITION.md) | декомпозиция, оценки, статусы |
 
 ---
