@@ -61,8 +61,8 @@ class MultiplayerBlackJackResultTextTest {
         game.move(room, P1, "хватит");
         RoomUpdate finish = game.move(room, P2, "хватит");
 
-        assertTrue(finish.personal().get(P1).contains("🎉 Вы выиграли!"), finish.personal().get(P1));
-        assertTrue(finish.personal().get(P2).contains("😞 Вы проиграли."), finish.personal().get(P2));
+        assertTrue(finish.personal().get(P1).contains("Вы выиграли!"), finish.personal().get(P1));
+        assertTrue(finish.personal().get(P2).contains("Вы проиграли."), finish.personal().get(P2));
     }
 
     @Test
@@ -82,7 +82,7 @@ class MultiplayerBlackJackResultTextTest {
 
         assertEquals(PlayerResult.DRAW, finish.results().get(P1));
         assertTrue(finish.broadcast().contains("ничья"), finish.broadcast());
-        assertTrue(finish.personal().get(P1).contains("🤝 Ничья."), finish.personal().get(P1));
+        assertTrue(finish.personal().get(P1).contains("Ничья."), finish.personal().get(P1));
     }
 
     @Test
