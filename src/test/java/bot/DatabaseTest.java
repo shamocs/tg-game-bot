@@ -10,6 +10,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Map;
+
+import stats.StatLine;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -278,6 +281,33 @@ class DatabaseTest {
         assertTrue(after.contains("1. Игрок #1 — 8 побед (9 игр)\n"));
         assertFalse(after.contains("1. Игрок #1 — 8 побед (9 игр) (ты)"));
         assertTrue(after.contains("2. Игрок #2 — 7 побед (8 игр) (ты)"));
+    }
+
+    // проверяет, что getStats отдаёт сырые цифры для графика
+    @Test
+    void getStatsReturnsRawNumbers() throws SQLException {
+        Database db = createDatabaseWithMockedConnection();
+        when(resultSet.next()).thenReturn(true, false);
+        when(resultSet.getString("game_id")).thenReturn("blackjack");
+        when(resultSet.getInt("wins")).thenReturn(4);
+        when(resultSet.getInt("losses")).thenReturn(2);
+        when(resultSet.getInt("draws")).thenReturn(1);
+
+        Map<String, StatLine> stats = db.getStats(111L);
+
+        assertEquals(1, stats.size());
+        assertEquals(new StatLine(4, 2, 1), stats.get("blackjack"));
+    }
+
+    // проверяет, что ошибка чтения статистики даёт пустую карту
+    @Test
+    void getStatsReturnsEmptyMapOnError() throws SQLException {
+        Database db = createDatabaseWithMockedConnection();
+        when(connection.prepareStatement(anyString())).thenThrow(new SQLException("DB down"));
+
+        Map<String, StatLine> stats = db.getStats(111L);
+
+        assertTrue(stats.isEmpty());
     }
 
     // проверяет, что ошибка чтения лидерборда не роняет программу

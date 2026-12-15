@@ -61,7 +61,13 @@ public class Keyboards {
         InlineKeyboardButton stop = new InlineKeyboardButton("Хватит");
         stop.setCallbackData("move:хватит");
 
-        markup.setKeyboard(List.of(List.of(take, stop)));
+        InlineKeyboardButton hint = new InlineKeyboardButton("💡 Подсказка");
+        hint.setCallbackData("hint");
+
+        markup.setKeyboard(List.of(
+                List.of(take, stop),
+                List.of(hint)
+        ));
         return markup;
     }
 

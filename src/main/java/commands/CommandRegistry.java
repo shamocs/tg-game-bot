@@ -24,6 +24,7 @@ public class CommandRegistry {
         registerCommand(new PlayCommand(sessions, gameService));
         registerCommand(new StatsCommand(database));
         registerCommand(new TopCommand(database));
+        registerCommand(new HintCommand(sessions));
         registerCommand(new CreateRoomCommand(roomService));
         registerCommand(new JoinRoomCommand(roomService));
         registerCommand(new BeginRoomCommand(roomService));
