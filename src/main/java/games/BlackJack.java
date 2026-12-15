@@ -62,7 +62,6 @@ public class BlackJack implements Game {
         return "Напиши 'взять' или 'хватит'.";
     }
 
-    /** Оставлено для существующих тестов и обратной совместимости. */
     int calculateScore(java.util.List<Card> cards) {
         return ScoreCalculator.score(cards);
     }

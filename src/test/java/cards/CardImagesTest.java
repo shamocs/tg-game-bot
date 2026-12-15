@@ -1,6 +1,7 @@
 package cards;
 
 import games.Card;
+import games.Deck;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,7 +44,9 @@ class CardImagesTest {
 
     @Test
     void everyDeckCardHasImage() {
-        for (Card card : new games.Deck().cards) {
+        Deck deck = new Deck();
+        for (int i = 0; i < deck.cards.size(); i++) {
+            Card card = deck.cards.get(i);
             assertTrue(CardImages.url(card) != null, "нет картинки для " + card);
         }
     }

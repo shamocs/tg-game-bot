@@ -57,20 +57,19 @@ class StatsChartRendererTest {
         assertPng(renderer.render(stats));
     }
 
-    private static void assertPng(byte[] bytes) {
-        assertNotNull(bytes);
-        assertTrue(bytes.length > 100, "PNG слишком короткий: " + bytes.length);
-        assertEquals((byte) 0x89, bytes[0]);
-        assertEquals('P', bytes[1]);
-        assertEquals('N', bytes[2]);
-        assertEquals('G', bytes[3]);
-    }
-
     @Test
     void negativeValuesDoNotCrash() {
         Map<String, StatLine> stats = new LinkedHashMap<>();
         stats.put("blackjack", new StatLine(-1, 0, 2));
-        // Контракт не обещает обработку отрицательных значений, но падать нельзя.
         assertPng(renderer.render(stats));
+    }
+
+    private static void assertPng(byte[] bytes) {
+        assertNotNull(bytes);
+        assertTrue(bytes.length > 100);
+        assertEquals((byte) 0x89, bytes[0]);
+        assertEquals('P', bytes[1]);
+        assertEquals('N', bytes[2]);
+        assertEquals('G', bytes[3]);
     }
 }

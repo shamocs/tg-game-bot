@@ -3,15 +3,12 @@ package cards;
 import games.Card;
 import games.Deck;
 
-/**
- * Локальная колода на основе {@link Deck}. При опустении создаёт новую.
- */
 public final class LocalCardSource implements CardSource {
 
     private Deck deck;
 
     public LocalCardSource() {
-        this.deck = newDeck();
+        this.deck = createDeck();
     }
 
     @Override
@@ -22,17 +19,17 @@ public final class LocalCardSource implements CardSource {
     @Override
     public Card draw() {
         if (deck.isEmpty()) {
-            deck = newDeck();
+            deck = createDeck();
         }
         return deck.draw();
     }
 
     @Override
     public void reset() {
-        deck = newDeck();
+        deck = createDeck();
     }
 
-    private static Deck newDeck() {
+    private static Deck createDeck() {
         Deck deck = new Deck();
         deck.shuffle();
         return deck;

@@ -28,7 +28,7 @@ class FallbackCardSourceTest {
         CardSource source = new FallbackCardSource(new RemoteCardSource(client), new LocalCardSource());
 
         Card first = source.draw();
-        assertNotNull(first, "даже без сети должна прийти карта");
+        assertNotNull(first);
         assertEquals("локальная", source.name());
 
         Card second = source.draw();
@@ -56,11 +56,10 @@ class FallbackCardSourceTest {
     void localSourceKeepsDealingWhenDeckRunsOut() {
         LocalCardSource source = new LocalCardSource();
         for (int i = 0; i < 200; i++) {
-            assertNotNull(source.draw(), "карта #" + i);
+            assertNotNull(source.draw());
         }
     }
 
-    /** Фейковый клиент: сеть не нужна. */
     private static final class FakeClient implements DeckOfCardsClient {
         boolean failing;
 

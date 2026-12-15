@@ -2,133 +2,151 @@ package cards;
 
 import games.Card;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.Locale;
-import java.util.Map;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Ходит в Deck of Cards API по HTTP и разбирает JSON.
- * <p>
- * Любая проблема (сеть, таймаут, неожиданный ответ) превращается в
- * {@link IllegalStateException}: наружу это ловит {@link FallbackCardSource}.
- */
 public final class HttpDeckOfCardsClient implements DeckOfCardsClient {
-
-    private static final String DRAW_URL =
-            "https://deckofcardsapi.com/api/deck/new/draw/?count=1";
 
     private static final Pattern VALUE = Pattern.compile("\"value\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern SUIT = Pattern.compile("\"suit\"\\s*:\\s*\"([^\"]+)\"");
 
-    private static final Map<String, Integer> POINTS = Map.ofEntries(
-            Map.entry("2", 2), Map.entry("3", 3), Map.entry("4", 4),
-            Map.entry("5", 5), Map.entry("6", 6), Map.entry("7", 7),
-            Map.entry("8", 8), Map.entry("9", 9), Map.entry("10", 10),
-            Map.entry("J", 10), Map.entry("Q", 10), Map.entry("K", 10),
-            Map.entry("A", 11)
-    );
-
-    private final HttpClient http;
-    private final Duration timeout;
+    private final String url;
 
     public HttpDeckOfCardsClient() {
-        this(HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(3))
-                        .build(),
-                Duration.ofSeconds(5));
+        this("https://deckofcardsapi.com/api/deck/new/draw/?count=1");
     }
 
-    public HttpDeckOfCardsClient(HttpClient http, Duration timeout) {
-        this.http = http;
-        this.timeout = timeout;
+    public HttpDeckOfCardsClient(String url) {
+        this.url = url;
     }
 
     @Override
     public Card drawRemote() {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(DRAW_URL))
-                .timeout(timeout)
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-
-        String body;
-        try {
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                throw new IllegalStateException("Deck of Cards API: HTTP " + response.statusCode());
-            }
-            body = response.body();
-        } catch (IOException e) {
-            throw new IllegalStateException("Deck of Cards API недоступен: " + e.getMessage(), e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Deck of Cards API прерван", e);
-        }
-
-        return parse(body);
+        return parse(download());
     }
 
-    /** Разбирает ответ API. Вынесено отдельно, чтобы тестировать без сети. */
+    private String download() {
+        HttpURLConnection connection = null;
+        try {
+            URL address = new URL(url);
+            connection = (HttpURLConnection) address.openConnection();
+            connection.setConnectTimeout(3000);
+            connection.setReadTimeout(5000);
+            connection.setRequestProperty("Accept", "application/json");
+
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                throw new IllegalStateException("Deck of Cards API: HTTP " + code);
+            }
+
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), "UTF-8"));
+            StringBuilder text = new StringBuilder();
+            String line = reader.readLine();
+            while (line != null) {
+                text.append(line);
+                line = reader.readLine();
+            }
+            reader.close();
+            return text.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("Deck of Cards API недоступен: " + e.getMessage(), e);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
     static Card parse(String json) {
         if (json == null) {
             throw new IllegalStateException("Deck of Cards API: пустой ответ");
         }
-        String value = firstGroup(VALUE, json);
-        String suit = firstGroup(SUIT, json);
-        if (value == null || suit == null) {
+
+        Matcher valueMatcher = VALUE.matcher(json);
+        Matcher suitMatcher = SUIT.matcher(json);
+
+        if (!valueMatcher.find() || !suitMatcher.find()) {
             throw new IllegalStateException("Deck of Cards API: в ответе нет карты");
         }
 
-        String rank = normalizeRank(value);
-        String suitSymbol = normalizeSuit(suit);
-        Integer points = POINTS.get(rank);
-        if (points == null) {
-            throw new IllegalStateException("Deck of Cards API: неизвестный ранг " + value);
-        }
-        return new Card(rank, suitSymbol, points);
+        String value = valueMatcher.group(1);
+        String suit = suitMatcher.group(1);
+
+        String rank = rank(value);
+        int points = points(rank);
+        String symbol = symbol(suit);
+
+        return new Card(rank, symbol, points);
     }
 
-    private static String normalizeRank(String value) {
-        String v = value.trim().toUpperCase(Locale.ROOT);
-        switch (v) {
-            case "ACE":
-                return "A";
-            case "JACK":
-                return "J";
-            case "QUEEN":
-                return "Q";
-            case "KING":
-                return "K";
-            default:
-                return v;
+    private static String rank(String value) {
+        if (value.equalsIgnoreCase("ACE")) {
+            return "A";
         }
+        if (value.equalsIgnoreCase("JACK")) {
+            return "J";
+        }
+        if (value.equalsIgnoreCase("QUEEN")) {
+            return "Q";
+        }
+        if (value.equalsIgnoreCase("KING")) {
+            return "K";
+        }
+        return value;
     }
 
-    private static String normalizeSuit(String suit) {
-        switch (suit.trim().toUpperCase(Locale.ROOT)) {
-            case "SPADES":
-                return "\u2660\uFE0F";
-            case "HEARTS":
-                return "\u2665\uFE0F";
-            case "DIAMONDS":
-                return "\u2666\uFE0F";
-            case "CLUBS":
-                return "\u2663\uFE0F";
-            default:
-                throw new IllegalStateException("Deck of Cards API: неизвестная масть " + suit);
+    private static int points(String rank) {
+        if (rank.equals("2")) {
+            return 2;
         }
+        if (rank.equals("3")) {
+            return 3;
+        }
+        if (rank.equals("4")) {
+            return 4;
+        }
+        if (rank.equals("5")) {
+            return 5;
+        }
+        if (rank.equals("6")) {
+            return 6;
+        }
+        if (rank.equals("7")) {
+            return 7;
+        }
+        if (rank.equals("8")) {
+            return 8;
+        }
+        if (rank.equals("9")) {
+            return 9;
+        }
+        if (rank.equals("10") || rank.equals("J") || rank.equals("Q") || rank.equals("K")) {
+            return 10;
+        }
+        if (rank.equals("A")) {
+            return 11;
+        }
+        throw new IllegalStateException("Deck of Cards API: неизвестный ранг " + rank);
     }
 
-    private static String firstGroup(Pattern pattern, String json) {
-        Matcher matcher = pattern.matcher(json);
-        return matcher.find() ? matcher.group(1) : null;
+    private static String symbol(String suit) {
+        if (suit.equalsIgnoreCase("SPADES")) {
+            return "\u2660\uFE0F";
+        }
+        if (suit.equalsIgnoreCase("HEARTS")) {
+            return "\u2665\uFE0F";
+        }
+        if (suit.equalsIgnoreCase("DIAMONDS")) {
+            return "\u2666\uFE0F";
+        }
+        if (suit.equalsIgnoreCase("CLUBS")) {
+            return "\u2663\uFE0F";
+        }
+        throw new IllegalStateException("Deck of Cards API: неизвестная масть " + suit);
     }
 }

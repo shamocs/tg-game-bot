@@ -2,31 +2,28 @@ package cards;
 
 import games.Card;
 
-/**
- * Сначала внешний источник, при сбое — локальный.
- * <p>
- * {@link #draw()} никогда не бросает исключение: если внешний источник упал,
- * переключаемся на локальную колоду и больше её не покидаем до {@link #reset()}.
- */
 public final class FallbackCardSource implements CardSource {
 
     private final CardSource remote;
     private final CardSource local;
 
-    private boolean usingLocal;
+    private boolean usingLocal = false;
+
+    public FallbackCardSource() {
+        this(new RemoteCardSource(), new LocalCardSource());
+    }
 
     public FallbackCardSource(CardSource remote, CardSource local) {
         this.remote = remote;
         this.local = local;
     }
 
-    public FallbackCardSource() {
-        this(new RemoteCardSource(), new LocalCardSource());
-    }
-
     @Override
     public String name() {
-        return usingLocal ? local.name() : remote.name();
+        if (usingLocal) {
+            return local.name();
+        }
+        return remote.name();
     }
 
     @Override
@@ -35,8 +32,7 @@ public final class FallbackCardSource implements CardSource {
             try {
                 return remote.draw();
             } catch (RuntimeException e) {
-                System.err.println("Внешний источник карт недоступен, переключаюсь на локальный: "
-                        + e.getMessage());
+                System.err.println("Внешние карты не работают, беру локальные: " + e.getMessage());
                 usingLocal = true;
             }
         }
@@ -46,15 +42,15 @@ public final class FallbackCardSource implements CardSource {
     @Override
     public void reset() {
         usingLocal = false;
-        safeReset(remote);
-        safeReset(local);
+        resetSource(remote);
+        resetSource(local);
     }
 
-    private static void safeReset(CardSource source) {
+    private static void resetSource(CardSource source) {
         try {
             source.reset();
         } catch (RuntimeException e) {
-            System.err.println("Не удалось сбросить источник карт: " + e.getMessage());
+            System.err.println("Не смог сбросить источник: " + e.getMessage());
         }
     }
 }
