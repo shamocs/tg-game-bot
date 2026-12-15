@@ -198,7 +198,7 @@ stateDiagram-v2
 mvn "-Dtest=RoomManagerTest" test
 ```
 
-Подробный разбор тестов: [MULTIPLAYER_TESTS.md](MULTIPLAYER_TESTS.md).
+Подробный разбор тестов: [MULTIPLAYER_TESTS.md](MULTIPLAYER_TESTS.md), [TASK6_TESTS.md](TASK6_TESTS.md).
 
 ### Покрытие
 
