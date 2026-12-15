@@ -55,6 +55,7 @@ class HintCommandTest {
         String result = command.execute(USER, "");
 
         assertTrue(result.contains("Совет: хватит"), result);
+        assertTrue(result.contains("Почему:"), result);
         assertTrue(result.contains("Перебор при доборе"), result);
     }
 

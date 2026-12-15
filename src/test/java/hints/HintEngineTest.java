@@ -49,6 +49,49 @@ class HintEngineTest {
     }
 
     @Test
+    @DisplayName("12 против 4 — стой, хотя перебор всего около трети")
+    void standsOnTwelveAgainstFour() {
+        Hint hint = engine.hint(
+                List.of(card("10", "♠", 10), card("2", "♥", 2)),
+                card("4", "♦", 4));
+
+        assertEquals("хватит", hint.advice());
+        assertTrue(hint.bustChancePercent() < 50, "перебор меньше 50%, но совет — стой");
+        assertTrue(hint.reason().contains("слаб"),
+                "причина должна объяснять слабую карту дилера: " + hint.reason());
+    }
+
+    @Test
+    @DisplayName("12 против 2 — берём, слабая карта дилера тут не спасает")
+    void hitsOnTwelveAgainstTwo() {
+        Hint hint = engine.hint(
+                List.of(card("10", "♠", 10), card("2", "♥", 2)),
+                card("2", "♦", 2));
+
+        assertEquals("взять", hint.advice());
+    }
+
+    @Test
+    @DisplayName("16 против 5 — стоим")
+    void standsOnSixteenAgainstFive() {
+        Hint hint = engine.hint(
+                List.of(card("10", "♠", 10), card("6", "♥", 6)),
+                card("5", "♦", 5));
+
+        assertEquals("хватит", hint.advice());
+    }
+
+    @Test
+    @DisplayName("16 против 10 — берём")
+    void hitsOnSixteenAgainstTen() {
+        Hint hint = engine.hint(
+                List.of(card("10", "♠", 10), card("6", "♥", 6)),
+                card("10", "♦", 10));
+
+        assertEquals("взять", hint.advice());
+    }
+
+    @Test
     @DisplayName("Против слабой карты дилера стоит с 12")
     void standsOnTwelveAgainstWeakDealer() {
         Hint hint = engine.hint(

@@ -43,7 +43,8 @@ public class HintCommand implements Command {
 
         String dealer = dealerUp == null ? "неизвестна" : dealerUp.toString();
         return "Совет: " + hint.advice() + ".\n"
+                + "Почему: " + hint.reason() + ".\n"
                 + "Открытая карта дилера: " + dealer + ".\n"
-                + "Перебор при доборе: около " + hint.bustChancePercent() + "%.";
+                + "Перебор при доборе: " + hint.bustChancePercent() + "%.";
     }
 }
