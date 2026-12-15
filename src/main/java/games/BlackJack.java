@@ -63,16 +63,6 @@ public class BlackJack implements Game {
     }
 
     int calculateScore(java.util.List<Card> cards) {
-        int score = 0;
-        int aces = 0;
-        for (Card c : cards) {
-            score += c.getPoints();
-            if (c.getPoints() == 11) aces++;
-        }
-        while (score > 21 && aces > 0) {
-            score -= 10;
-            aces--;
-        }
-        return score;
+        return ScoreCalculator.score(cards);
     }
 }

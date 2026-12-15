@@ -25,24 +25,38 @@ class ScoreCalculatorTest {
     @Test
     @DisplayName("Сумма обычных карт")
     void sumsPlainCards() {
-        assertEquals(10 + 7, ScoreCalculator.score(List.of(card(10), card(7))));
+        assertEquals(17, ScoreCalculator.score(List.of(card(10), card(7))));
     }
 
     @Test
     @DisplayName("Туз считается как 11, если нет перебора")
     void aceCountsElevenWithoutBust() {
-        assertEquals(11 + 6, ScoreCalculator.score(List.of(card(11), card(6))));
+        assertEquals(21, ScoreCalculator.score(List.of(card(11), card(10))));
+        assertEquals(17, ScoreCalculator.score(List.of(card(11), card(6))));
     }
 
     @Test
     @DisplayName("Туз понижается до 1 при переборе")
     void aceDropsToOneOnBust() {
-        assertEquals(11 + 10 + 10 - 10, ScoreCalculator.score(List.of(card(11), card(10), card(10))));
+        assertEquals(21, ScoreCalculator.score(List.of(card(11), card(10), card(10))));
     }
 
     @Test
-    @DisplayName("Два туза: один 11, второй 1 при необходимости")
+    @DisplayName("Два туза дают 12")
     void twoAces() {
         assertEquals(12, ScoreCalculator.score(List.of(card(11), card(11))));
+    }
+
+    @Test
+    @DisplayName("Три туза дают 13")
+    void threeAces() {
+        assertEquals(13, ScoreCalculator.score(List.of(card(11), card(11), card(11))));
+    }
+
+    @Test
+    @DisplayName("Перебор остаётся больше 21")
+    void bustStaysAboveTwentyOne() {
+        assertEquals(25, ScoreCalculator.score(List.of(card(10), card(10), card(5))));
+        assertEquals(23, ScoreCalculator.score(List.of(card(10), card(10), card(3))));
     }
 }
