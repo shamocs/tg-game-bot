@@ -195,4 +195,137 @@ class MultiplayerBlackJackTest {
         String hiddenDealerCard = state.dealerCards.get(1).toString();
         assertFalse(start.broadcast().contains(hiddenDealerCard));
     }
+
+    @Test
+    void moveWithoutStartedGameReportsError() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("EMPTY", "blackjack",
+                List.of(new PlayerView(1, "Игрок", true)));
+
+        RoomUpdate update = game.move(room, 1, "взять");
+
+        assertFalse(update.finished());
+        assertTrue(update.personal().get(1L).contains("недоступно"));
+    }
+
+    @Test
+    void moveAfterFinishReportsError() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("FIN", "blackjack",
+                List.of(new PlayerView(1, "Игрок", true)));
+        game.start(room);
+        MultiplayerBlackJackState state = (MultiplayerBlackJackState) room.getGameState();
+        state.finished = true;
+
+        RoomUpdate update = game.move(room, 1, "взять");
+
+        assertTrue(update.finished());
+        assertTrue(update.personal().get(1L).contains("недоступно"));
+    }
+
+    @Test
+    void nullInputDoesNotAdvanceTurn() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("NULL", "blackjack",
+                List.of(new PlayerView(1, "Игрок", true)));
+        game.start(room);
+
+        RoomUpdate update = game.move(room, 1, null);
+
+        assertFalse(update.finished());
+        assertEquals(1L, update.currentPlayerId());
+        assertTrue(update.personal().get(1L).contains("взять"));
+    }
+
+    @Test
+    void leaveWithoutStartedGameFinishesWithLoss() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("LEAVE", "blackjack",
+                List.of(new PlayerView(1, "Игрок", true)));
+
+        RoomUpdate update = game.leave(room, 1);
+
+        assertTrue(update.finished());
+        assertEquals(PlayerResult.LOSS, update.results().get(1L));
+    }
+
+    @Test
+    void leaveNotCurrentPlayerKeepsGameRunning() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("NOTCUR", "blackjack",
+                List.of(
+                        new PlayerView(1, "Первый", true),
+                        new PlayerView(2, "Второй", true)
+                ));
+        game.start(room);
+
+        RoomUpdate update = game.leave(room, 2);
+
+        assertFalse(update.finished());
+        assertEquals(1L, update.currentPlayerId());
+        assertEquals(PlayerResult.LOSS, update.results().get(2L));
+        MultiplayerBlackJackState state = (MultiplayerBlackJackState) room.getGameState();
+        assertEquals(HandStatus.LEFT, state.hands.get(2L).getStatus());
+    }
+
+    @Test
+    void leaveUnknownPlayerDoesNotCrash() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("GHOST", "blackjack",
+                List.of(new PlayerView(1, "Первый", true)));
+        game.start(room);
+
+        RoomUpdate update = game.leave(room, 999);
+
+        assertFalse(update.finished());
+        assertEquals(PlayerResult.LOSS, update.results().get(999L));
+        assertEquals(1L, update.currentPlayerId());
+    }
+
+    @Test
+    void unknownCurrentTurnUsesGenericName() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("BOUNDS", "blackjack",
+                List.of(new PlayerView(1, "Первый", true)));
+        game.start(room);
+        MultiplayerBlackJackState state = (MultiplayerBlackJackState) room.getGameState();
+        state.currentIndex = 10;
+
+        RoomUpdate update = game.move(room, 1, "хватит");
+
+        assertFalse(update.finished());
+        assertTrue(update.personal().get(1L).contains("другого игрока"));
+    }
+
+    @Test
+    void equalScoresGiveDraw() {
+        MultiplayerBlackJack game = new MultiplayerBlackJack();
+        TestRoomContext room = new TestRoomContext("DRAW", "blackjack",
+                List.of(
+                        new PlayerView(1, "Первый", true),
+                        new PlayerView(2, "Второй", true)
+                ));
+        game.start(room);
+
+        MultiplayerBlackJackState state = (MultiplayerBlackJackState) room.getGameState();
+        state.hands.get(1L).getCards().clear();
+        state.hands.get(1L).addCard(new Card("10", "♠", 10));
+        state.hands.get(1L).addCard(new Card("8", "♥", 8));
+
+        state.hands.get(2L).getCards().clear();
+        state.hands.get(2L).addCard(new Card("10", "♣", 10));
+        state.hands.get(2L).addCard(new Card("8", "♦", 8));
+
+        state.dealerCards.clear();
+        state.dealerCards.add(new Card("10", "♦", 10));
+        state.dealerCards.add(new Card("8", "♣", 8));
+
+        game.move(room, 1, "хватит");
+        RoomUpdate finish = game.move(room, 2, "хватит");
+
+        assertTrue(finish.finished());
+        assertEquals(PlayerResult.DRAW, finish.results().get(1L));
+        assertEquals(PlayerResult.DRAW, finish.results().get(2L));
+        assertTrue(finish.personal().get(1L).contains("Ничья."));
+    }
 }

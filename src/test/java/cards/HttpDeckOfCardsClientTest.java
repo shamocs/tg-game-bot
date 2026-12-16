@@ -48,4 +48,22 @@ class HttpDeckOfCardsClientTest {
     private static String response(String value, String suit) {
         return "{\"success\": true, \"cards\": [{\"value\": " + value + ", \"suit\": " + suit + "}]}";
     }
+
+    @Test
+    void parsesNumberCards() {
+        Card two = HttpDeckOfCardsClient.parse(response("\"2\"", "\"SPADES\""));
+        assertEquals("2", two.getRank());
+        assertEquals(2, two.getPoints());
+
+        Card seven = HttpDeckOfCardsClient.parse(response("\"7\"", "\"HEARTS\""));
+        assertEquals("7", seven.getRank());
+        assertEquals(7, seven.getPoints());
+    }
+
+    @Test
+    void brokenUrlFailsWithoutNetwork() {
+        HttpDeckOfCardsClient client = new HttpDeckOfCardsClient("not a url");
+
+        assertThrows(IllegalStateException.class, client::drawRemote);
+    }
 }

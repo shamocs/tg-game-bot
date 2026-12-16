@@ -576,4 +576,154 @@ class CommandHandlerTest {
         fail("в сообщениях нет кода комнаты");
         return null;
     }
+    // 9. КНОПКИ (CallbackQuery) И ОДИНОЧНЫЕ ХОДЫ
+
+    @Test
+    @DisplayName("Callback move: в комнате перенаправляет ход в RoomService")
+    void callbackMoveInRoomDelegatesToRoomService() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+        handler.handle(textUpdate(USER_2, "/join " + code));
+        handler.handle(textUpdate(USER_1, "/begin"));
+
+        CallbackQuery callback = mock(CallbackQuery.class);
+        Message message = mock(Message.class);
+        when(callback.getId()).thenReturn("cb-room-move");
+        when(callback.getData()).thenReturn("move:хватит");
+        when(callback.getMessage()).thenReturn(message);
+        when(message.getChatId()).thenReturn(USER_1);
+
+        handler.handleCallback(callback);
+
+        verify(bot, atLeastOnce()).answerCallback("cb-room-move");
+        assertTrue(anyContains(sentTo(USER_1), "остановились"));
+    }
+
+    @Test
+    @DisplayName("Callback game: в CHOOSING_GAME запускает игру и переводит в WAITING_FOR_MOVE")
+    void callbackGameStartsSinglePlayerGame() {
+        handler.handle(textUpdate(USER_1, "/play"));
+
+        CallbackQuery callback = mock(CallbackQuery.class);
+        Message message = mock(Message.class);
+        when(callback.getId()).thenReturn("cb-game");
+        when(callback.getData()).thenReturn("game:blackjack");
+        when(callback.getMessage()).thenReturn(message);
+        when(message.getChatId()).thenReturn(USER_1);
+
+        handler.handleCallback(callback);
+
+        assertEquals(BotState.WAITING_FOR_MOVE, sessions.get(USER_1).getState());
+        verify(bot).answerCallback("cb-game");
+    }
+
+    @Test
+    @DisplayName("Callback move: в одиночной игре обрабатывает ход через handleMove")
+    void callbackMoveInSinglePlayerHandlesMove() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+
+        CallbackQuery callback = mock(CallbackQuery.class);
+        Message message = mock(Message.class);
+        when(callback.getId()).thenReturn("cb-solo-move");
+        when(callback.getData()).thenReturn("move:хватит");
+        when(callback.getMessage()).thenReturn(message);
+        when(message.getChatId()).thenReturn(USER_1);
+
+        handler.handleCallback(callback);
+
+        assertFalse(sentTo(USER_1).isEmpty());
+        verify(bot).answerCallback("cb-solo-move");
+    }
+
+    @Test
+    @DisplayName("GAME_OVER: 'ещё' перезапускает одиночную игру в WAITING_FOR_MOVE")
+    void gameOverAgainRestartsGame() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+        sessions.transition(USER_1, BotState.GAME_OVER);
+
+        handler.handle(textUpdate(USER_1, "ещё"));
+
+        assertEquals(BotState.WAITING_FOR_MOVE, sessions.get(USER_1).getState());
+    }
+    @Test
+    @DisplayName("Callback room:begin и room:leave работают через handleCallback")
+    void callbackRoomBeginAndLeave() {
+        handler.handle(textUpdate(USER_1, "/create"));
+        String code = extractRoomCode(sentTo(USER_1));
+        handler.handle(textUpdate(USER_2, "/join " + code));
+
+        CallbackQuery beginCb = mock(CallbackQuery.class);
+        Message msg = mock(Message.class);
+        when(beginCb.getId()).thenReturn("cb-begin");
+        when(beginCb.getData()).thenReturn("room:begin");
+        when(beginCb.getMessage()).thenReturn(msg);
+        when(msg.getChatId()).thenReturn(USER_1);
+
+        handler.handleCallback(beginCb);
+        assertTrue(hasMoveKeyboard(USER_1));
+
+        CallbackQuery leaveCb = mock(CallbackQuery.class);
+        when(leaveCb.getId()).thenReturn("cb-leave");
+        when(leaveCb.getData()).thenReturn("room:leave");
+        when(leaveCb.getMessage()).thenReturn(msg);
+        when(msg.getChatId()).thenReturn(USER_1);
+
+        handler.handleCallback(leaveCb);
+        assertNull(sessions.get(USER_1));
+    }
+
+    @Test
+    @DisplayName("Callbacks gameover:again, gameover:play и gameover:cancel в GAME_OVER")
+    void callbackGameOverActions() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+        sessions.transition(USER_1, BotState.GAME_OVER);
+
+        Message msg = mock(Message.class);
+        when(msg.getChatId()).thenReturn(USER_1);
+
+        CallbackQuery againCb = mock(CallbackQuery.class);
+        when(againCb.getId()).thenReturn("cb-again");
+        when(againCb.getData()).thenReturn("gameover:again");
+        when(againCb.getMessage()).thenReturn(msg);
+        handler.handleCallback(againCb);
+        assertEquals(BotState.WAITING_FOR_MOVE, sessions.get(USER_1).getState());
+        verify(bot).answerCallback("cb-again");
+
+        sessions.transition(USER_1, BotState.GAME_OVER);
+        CallbackQuery playCb = mock(CallbackQuery.class);
+        when(playCb.getId()).thenReturn("cb-play");
+        when(playCb.getData()).thenReturn("gameover:play");
+        when(playCb.getMessage()).thenReturn(msg);
+        handler.handleCallback(playCb);
+        assertEquals(BotState.CHOOSING_GAME, sessions.get(USER_1).getState());
+        verify(bot).answerCallback("cb-play");
+
+        sessions.transition(USER_1, BotState.GAME_OVER);
+        CallbackQuery cancelCb = mock(CallbackQuery.class);
+        when(cancelCb.getId()).thenReturn("cb-cancel");
+        when(cancelCb.getData()).thenReturn("gameover:cancel");
+        when(cancelCb.getMessage()).thenReturn(msg);
+        handler.handleCallback(cancelCb);
+        assertTrue(anyContains(sentTo(USER_1), "Вышел из игры"));
+        verify(bot).answerCallback("cb-cancel");
+    }
+
+    @Test
+    @DisplayName("Одиночная игра: /lose и ход в WAITING_FOR_MOVE")
+    void singlePlayerLoseAndMove() {
+        handler.handle(textUpdate(USER_1, "/play"));
+        handler.handle(textUpdate(USER_1, "1"));
+
+        handler.handle(textUpdate(USER_1, "хватит"));
+        assertEquals(BotState.GAME_OVER, sessions.get(USER_1).getState());
+
+        handler.handle(textUpdate(USER_1, "ещё"));
+        handler.handle(textUpdate(USER_1, "/lose"));
+        assertEquals(BotState.GAME_OVER, sessions.get(USER_1).getState());
+    }
 }
+
+

@@ -100,4 +100,28 @@ class KeyboardsTest {
         assertTrue(hasButton(suitMarkup, "♣️ Clubs", "move:clubs"));
         assertTrue(hasButton(suitMarkup, "♠️ Spades", "move:spades"));
     }
+
+    @Test
+    void rideTheBusByReplyUnderstandsEnglishHints() {
+        InlineKeyboardMarkup color = Keyboards.rideTheBusByReply("Choose: red или black");
+        assertNotNull(color);
+        assertTrue(hasButton(color, "Red", "move:red"));
+        assertTrue(hasButton(color, "Black", "move:black"));
+
+        InlineKeyboardMarkup higher = Keyboards.rideTheBusByReply("Next card: higher или lower");
+        assertNotNull(higher);
+        assertTrue(hasButton(higher, "Higher", "move:higher"));
+        assertTrue(hasButton(higher, "Lower", "move:lower"));
+
+        InlineKeyboardMarkup inside = Keyboards.rideTheBusByReply("Between: inside или outside");
+        assertNotNull(inside);
+        assertTrue(hasButton(inside, "Inside", "move:inside"));
+        assertTrue(hasButton(inside, "Outside", "move:outside"));
+
+        InlineKeyboardMarkup suit = Keyboards.rideTheBusByReply("Guess the suit: hearts");
+        assertNotNull(suit);
+        assertEquals(4, allButtons(suit).size());
+        assertTrue(hasButton(suit, "♥️ Hearts", "move:hearts"));
+        assertTrue(hasButton(suit, "♠️ Spades", "move:spades"));
+    }
 }

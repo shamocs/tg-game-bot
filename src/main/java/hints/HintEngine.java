@@ -36,7 +36,7 @@ public final class HintEngine {
         }
         if (score >= 13) {
             return weakDealer(up)
-                    ? new Hint("хватит", bustChance, "у дилера слабая карта (" + up + ") — он часто перебирает")
+                    ? new Hint("хватит", bustChance, "у дилера слабая карта (" + up + ") — скорее всего переберёт")
                     : new Hint("взять", bustChance, "у дилера сильная карта (" + up + ") — нужно рискнуть");
         }
         // Ровно 12: стоим только против 4–6.

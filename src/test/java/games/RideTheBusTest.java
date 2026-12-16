@@ -227,4 +227,130 @@ class RideTheBusTest {
 
         assertEquals("Введи red или black.", res2, "user2 должен быть на этапе 1");
     }
+
+    @SuppressWarnings("unchecked")
+    private void setStage(long userId, int stage) throws Exception {
+        Field gamesField = RideTheBus.class.getDeclaredField("games");
+        gamesField.setAccessible(true);
+        Map<Long, Object> games = (Map<Long, Object>) gamesField.get(bus);
+        Object state = games.get(userId);
+        Field stageField = state.getClass().getDeclaredField("stage");
+        stageField.setAccessible(true);
+        stageField.setInt(state, stage);
+    }
+
+    @Test
+    @DisplayName("Некорректный ввод на этапе 2")
+    void invalidInputStage2() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1, new Card("5", "♥", 5));
+        bus.move(session1, "red");
+
+        assertEquals("Введи higher или lower.", bus.move(session1, "вверх"));
+    }
+
+    @Test
+    @DisplayName("Некорректный ввод на этапе 3")
+    void invalidInputStage3() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1, new Card("5", "♥", 5), new Card("10", "♠", 10));
+        bus.move(session1, "red");
+        bus.move(session1, "higher");
+
+        assertEquals("Введи inside или outside.", bus.move(session1, "сбоку"));
+    }
+
+    @Test
+    @DisplayName("Некорректный ввод на этапе 4")
+    void invalidInputStage4() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1,
+                new Card("2", "♥", 2),
+                new Card("5", "♠", 5),
+                new Card("K", "♦", 13),
+                new Card("A", "♣", 11));
+        bus.move(session1, "red");
+        bus.move(session1, "higher");
+        bus.move(session1, "outside");
+
+        assertEquals("Введи hearts, diamonds, clubs или spades.", bus.move(session1, "spade"));
+    }
+
+    @Test
+    @DisplayName("null на первом этапе считается ошибкой ввода")
+    void nullInputStage1() {
+        bus.start(session1);
+
+        assertEquals("Введи red или black.", bus.move(session1, null));
+    }
+
+    @Test
+    @DisplayName("Карта того же значения пропускается на этапе 2")
+    void duplicateValueIsSkipped() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1,
+                new Card("5", "♥", 5),
+                new Card("5", "♠", 5),
+                new Card("10", "♦", 10));
+        bus.move(session1, "red");
+
+        String result = bus.move(session1, "higher");
+
+        assertTrue(result.contains("✅ Верно! Карта: 10♦"), result);
+        assertTrue(result.contains("Этап 3/4"), result);
+    }
+
+    @Test
+    @DisplayName("Чёрная карта на первом этапе")
+    void blackCardWinsFirstStage() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1, new Card("7", "♣", 7));
+
+        String result = bus.move(session1, "black");
+
+        assertTrue(result.contains("✅ Верно!"), result);
+    }
+
+    @Test
+    @DisplayName("Масть можно ввести символом")
+    void suitSymbolIsAccepted() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1,
+                new Card("2", "♥", 2),
+                new Card("5", "♠", 5),
+                new Card("K", "♦", 13),
+                new Card("A", "♣", 11));
+        bus.move(session1, "red");
+        bus.move(session1, "higher");
+        bus.move(session1, "outside");
+
+        String result = bus.move(session1, "♣");
+
+        assertTrue(result.contains("Ты выиграл!"), result);
+    }
+
+    @Test
+    @DisplayName("Картинки имеют правильный вес")
+    void faceCardsHaveValue() throws Exception {
+        bus.start(session1);
+        setNextCards(USER_1,
+                new Card("J", "♥", 10),
+                new Card("Q", "♠", 10));
+        bus.move(session1, "red");
+
+        String result = bus.move(session1, "higher");
+
+        assertTrue(result.contains("✅ Верно! Карта: Q♠"), result);
+    }
+
+    @Test
+    @DisplayName("Неизвестный этап даёт ошибку состояния")
+    void unknownStageReturnsError() throws Exception {
+        bus.start(session1);
+        setStage(USER_1, 4);
+
+        String result = bus.move(session1, "red");
+
+        assertEquals("Ошибка состояния, начни заново: /cancel → /play", result);
+    }
 }
