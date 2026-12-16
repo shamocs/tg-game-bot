@@ -6,7 +6,7 @@ Telegram-бот с карточными играми: одиночный и му
 ![Maven](https://img.shields.io/badge/Maven-3.9-blue)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)
 ![Tests](https://img.shields.io/badge/tests-280-brightgreen)
-![Coverage](https://img.shields.io/badge/coverage-83%25-green)
+![Coverage](https://img.shields.io/badge/coverage-89%25-green)
 
 ---
 
